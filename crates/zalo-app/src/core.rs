@@ -785,6 +785,98 @@ pub fn spawn_profile_instance(profile: Option<&str>) -> Result<(), String> {
         .map_err(|e| format!("Không thể mở cửa sổ tài khoản mới: {e}"))
 }
 
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct ProfileMeta {
+    #[serde(default)]
+    pub display_name: String,
+    #[serde(default)]
+    pub uid: String,
+    #[serde(default)]
+    pub updated_at: i64,
+}
+
+fn profile_dir_for(profile: Option<&str>) -> Result<PathBuf, String> {
+    if let Some(clean) = profile.and_then(sanitize_profile_name) {
+        Ok(base_profiles_dir()?.join(clean))
+    } else {
+        let mut p = base_profiles_dir()?;
+        p.pop();
+        Ok(p.join("me.zalo.lite.unofficial"))
+    }
+}
+
+pub fn save_current_profile_meta(display_name: &str, uid: &str) {
+    let name = display_name.trim();
+    let uid_clean = uid.trim();
+    if name.is_empty() && uid_clean.is_empty() {
+        return;
+    }
+    let Ok(dir) = default_data_dir() else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let meta = ProfileMeta {
+        display_name: name.to_string(),
+        uid: uid_clean.to_string(),
+        updated_at: now,
+    };
+    if let Ok(json) = serde_json::to_string(&meta) {
+        let _ = std::fs::write(dir.join("profile_meta.json"), json);
+    }
+}
+
+pub fn load_profile_meta(profile: Option<&str>) -> Option<ProfileMeta> {
+    let dir = profile_dir_for(profile).ok()?;
+    let raw = std::fs::read_to_string(dir.join("profile_meta.json")).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+pub fn delete_profile(profile: &str) -> Result<(), String> {
+    let Some(clean) = sanitize_profile_name(profile) else {
+        return Err("Không thể xoá tài khoản mặc định".to_string());
+    };
+    if active_profile_name().as_deref() == Some(clean.as_str()) {
+        return Err("Không thể xoá tài khoản đang mở ở cửa sổ này".to_string());
+    }
+    let dir = base_profiles_dir()?.join(&clean);
+    if !dir.exists() {
+        return Ok(());
+    }
+    std::fs::remove_dir_all(&dir)
+        .map_err(|e| format!("Không thể xoá thư mục profile {clean}: {e}"))
+}
+
+pub fn check_media_tools() -> (bool, bool) {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()));
+    #[cfg(target_os = "windows")]
+    let (ff_name, fp_name) = ("ffmpeg.exe", "ffprobe.exe");
+    #[cfg(not(target_os = "windows"))]
+    let (ff_name, fp_name) = ("ffmpeg", "ffprobe");
+
+    let has_tool = |name: &str| -> bool {
+        if let Some(ref dir) = exe_dir {
+            if dir.join(name).is_file() {
+                return true;
+            }
+        }
+        if let Some(path_var) = std::env::var_os("PATH") {
+            for p in std::env::split_paths(&path_var) {
+                if p.join(name).is_file() {
+                    return true;
+                }
+            }
+        }
+        false
+    };
+    (has_tool(ff_name), has_tool(fp_name))
+}
+
 pub fn data_dir_from(
     xdg_data_home: Option<PathBuf>,
     home: Option<PathBuf>,

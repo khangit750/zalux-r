@@ -640,10 +640,11 @@ fn handle_qr_done(store: &Entity<AppStore>, payload: Value, cx: &mut App) {
         s.qr_err = false;
         s.qr_busy = false;
         s.me = api::MeProfile {
-            name: qr_name,
+            name: qr_name.clone(),
             avatar: qr_avatar,
             ..Default::default()
         };
+        zalo_app::core::save_current_profile_meta(&qr_name, &s.my_uid);
         s.rail_tab = 0;
         s.side_tab = 0;
         s.contacts_tab = 0;

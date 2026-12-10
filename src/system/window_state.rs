@@ -136,6 +136,14 @@ pub struct ShellSettings {
     pub quick_react_bar: Vec<String>,
     /// Thư mục tải xuống mặc định do người dùng chọn (rỗng = tự nhận diện thư mục Downloads của OS).
     pub download_dir: String,
+    /// Độ mờ hiệu ứng Liquid Glass: `"subtle"` | `"clear"` | `"solid"`.
+    pub glass_intensity: String,
+    /// Bảng màu nhấn: `"zalo"` | `"ocean"` | `"emerald"` | `"slate"`.
+    pub accent_preset: String,
+    /// Bật trợ lý Groq AI theo yêu cầu (tóm tắt / viết lại / dịch).
+    pub groq_enabled: bool,
+    /// Tên model Groq API (mặc định `"llama-3.3-70b-versatile"`).
+    pub groq_model: String,
 }
 
 pub fn default_quick_react_bar() -> Vec<String> {
@@ -174,6 +182,10 @@ impl Default for ShellSettings {
             quick_react_default: "/-heart".to_string(),
             quick_react_bar: default_quick_react_bar(),
             download_dir: String::new(),
+            glass_intensity: "subtle".into(),
+            accent_preset: "zalo".into(),
+            groq_enabled: false,
+            groq_model: "llama-3.3-70b-versatile".into(),
         }
     }
 }
@@ -208,7 +220,8 @@ impl ShellSettings {
                 | "hide_typing"
                 | "hide_delivered"
                 | "hide_seen"
-                | "quick_reply_enabled" => {
+                | "quick_reply_enabled"
+                | "groq_enabled" => {
                     let Some(b) = v.as_bool() else { continue };
                     match k.as_str() {
                         "send_on_enter" => out.send_on_enter = b,
@@ -223,7 +236,30 @@ impl ShellSettings {
                         "hide_typing" => out.hide_typing = b,
                         "hide_delivered" => out.hide_delivered = b,
                         "hide_seen" => out.hide_seen = b,
+                        "groq_enabled" => out.groq_enabled = b,
                         _ => out.quick_reply_enabled = b,
+                    }
+                }
+                "glass_intensity" => {
+                    if let Some(s) = v.as_str() {
+                        if matches!(s, "subtle" | "clear" | "solid") {
+                            out.glass_intensity = s.to_string();
+                        }
+                    }
+                }
+                "accent_preset" => {
+                    if let Some(s) = v.as_str() {
+                        if matches!(s, "zalo" | "ocean" | "emerald" | "slate") {
+                            out.accent_preset = s.to_string();
+                        }
+                    }
+                }
+                "groq_model" => {
+                    if let Some(s) = v.as_str() {
+                        let clean: String = s.trim().chars().take(80).collect();
+                        if !clean.is_empty() {
+                            out.groq_model = clean;
+                        }
                     }
                 }
                 "theme" => {
@@ -270,7 +306,7 @@ impl ShellSettings {
                             .filter_map(|x| x.as_str())
                             .map(|s| s.trim().chars().take(160).collect::<String>())
                             .filter(|s| !s.is_empty())
-                            .take(5)
+                            .take(12)
                             .collect();
                     }
                 }

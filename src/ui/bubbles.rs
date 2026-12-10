@@ -1612,8 +1612,8 @@ pub fn render_message_row(
                 pal.border
             };
 
-            let r_big = px(17.0);
-            let r_tight = px(5.0);
+            let r_big = px(9.0);
+            let r_tight = px(4.0);
             let mut bubble_box = div()
                 .id(ElementId::Name(SharedString::from(format!("msg-bub-{idx}"))))
                 .relative()
@@ -1634,7 +1634,7 @@ pub fn render_message_row(
                     bubble_box = bubble_box.border_2().shadow_md();
                 }
             } else if is_has_media {
-                // Ảnh/Album kèm chú thích: ảnh tràn sát mép trên/trái/phải trong cùng card bo 14px như chat.zalo.me.
+                // Ảnh/Album kèm chú thích: ảnh tràn sát mép trên/trái/phải trong cùng card bo 8px.
                 bubble_box = bubble_box
                     .rounded(px(8.0))
                     .overflow_hidden()
@@ -1645,8 +1645,8 @@ pub fn render_message_row(
                 }
             } else if !is_sticker_row && !is_poll {
                 bubble_box = bubble_box
-                    .px(px(13.0))
-                    .pt(px(8.0))
+                    .px(px(12.0))
+                    .pt(px(7.0))
                     .pb(px(6.0))
                     .border_1()
                     .border_color(bubble_border)

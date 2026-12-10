@@ -28,7 +28,7 @@ use gpui_component::tooltip::Tooltip;
 use crate::api;
 use crate::app::{
     AppEvent, AppStore, MsgPreviewModalState, SideCtxMenu, SideCtxTarget, call_actions,
-    chat_actions, media_cache, social_actions,
+    chat_actions, copy_to_clipboard, groq, media_cache, social_actions,
 };
 use crate::i18n::{Lang, t};
 use crate::ui::bubbles::active_upload;
@@ -39,7 +39,7 @@ use crate::ui::common::{
 use crate::ui::icons::{IconKind, icon};
 use crate::ui::rich::extract_first_url;
 use crate::ui::rows::{Row, build_rows};
-use crate::ui::theme::{Palette, hex, hexa, palette};
+use crate::ui::theme::{Palette, hex, hexa, palette, specular_rim};
 
 #[allow(unused_imports)]
 pub use crate::ui::bubbles::recalled_orig_text;
@@ -304,6 +304,8 @@ impl ChatPaneView {
             chat_search_open,
             chat_menu_open,
             show_info,
+            groq_enabled,
+            groq_summary_open,
             pinned,
             pinned_hidden,
             pinned_index,
@@ -347,6 +349,8 @@ impl ChatPaneView {
                 s.chat_search_open,
                 s.chat_menu,
                 s.show_info,
+                s.shell_settings.groq_enabled,
+                s.groq_summary_open,
                 s.pinned.clone(),
                 s.pinned_hidden,
                 s.pinned_index,
@@ -903,6 +907,9 @@ impl ChatPaneView {
         if chat_menu_open {
             root = root.child(self.render_chat_menu(active_thread.as_ref(), lang, pal));
         }
+        if groq_summary_open {
+            root = root.child(self.render_groq_summary_popover(lang, pal, cx));
+        }
 
         root.into_any_element()
     }
@@ -1092,13 +1099,37 @@ impl ChatPaneView {
         }
 
         // 0. Nút Mắt hiện/ẩn tin nhắn đã ẩn trong hội thoại (chỉ hiện khi hội thoại có tin ẩn)
-        let (hidden_in_chat, reveal_hidden) = {
+        let (hidden_in_chat, reveal_hidden, groq_enabled, groq_summary_open) = {
             let s = self.store.read(cx);
             (
                 s.messages.iter().filter(|m| m.hidden).count(),
                 s.reveal_hidden_msgs,
+                s.shell_settings.groq_enabled,
+                s.groq_summary_open,
             )
         };
+        if groq_enabled {
+            let st_groq = self.store.clone();
+            actions = actions.child(header_action_btn(
+                "chat-hdr-groq-sum",
+                t(lang, "Tóm tắt nhanh bằng Groq AI", "Summarize with Groq AI"),
+                IconKind::Sparkles,
+                15.5,
+                groq_summary_open,
+                pal,
+                move |cx| {
+                    let already = st_groq.read(cx).groq_summary_open;
+                    if already {
+                        st_groq.update(cx, |s, cx| {
+                            s.groq_summary_open = false;
+                            cx.notify();
+                        });
+                    } else {
+                        groq::summarize_active_thread(st_groq.clone(), cx);
+                    }
+                },
+            ));
+        }
         if hidden_in_chat > 0 {
             let st_eye = self.store.clone();
             actions = actions.child(header_action_btn(
@@ -1249,6 +1280,7 @@ impl ChatPaneView {
 
         div()
             .id("chat-header")
+            .relative()
             .h(px(58.0))
             .w_full()
             .flex_shrink_0()
@@ -1260,8 +1292,186 @@ impl ChatPaneView {
             .items_center()
             .justify_between()
             .gap(px(10.0))
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(1.0))
+                    .bg(specular_rim(pal)),
+            )
             .child(id_btn)
             .child(actions)
+            .into_any_element()
+    }
+
+    fn render_groq_summary_popover(
+        &self,
+        lang: Lang,
+        pal: Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (loading, text, err, thread_name) = {
+            let s = self.store.read(cx);
+            (
+                s.groq_summary_loading,
+                s.groq_summary_text.clone(),
+                s.groq_summary_error.clone(),
+                s.groq_summary_thread.clone(),
+            )
+        };
+        let st_close = self.store.clone();
+        let st_retry = self.store.clone();
+        let st_copy = self.store.clone();
+        let copy_txt = text.clone();
+
+        let body_el: AnyElement = if loading {
+            div()
+                .py(px(14.0))
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .text_size(px(12.5))
+                .text_color(pal.muted)
+                .child(icon(IconKind::Sparkles, 15.0, pal.accent_fg))
+                .child(t(
+                    lang,
+                    "Groq AI đang đọc & tóm tắt các tin nhắn gần đây…",
+                    "Groq AI is summarizing recent messages…",
+                ))
+                .into_any_element()
+        } else if !err.is_empty() {
+            div()
+                .p(px(10.0))
+                .rounded(px(6.0))
+                .bg(hexa(0xf05d67, if pal.is_dark { 0.14 } else { 0.10 }))
+                .border_1()
+                .border_color(hexa(0xf05d67, 0.35))
+                .text_size(px(12.0))
+                .text_color(pal.danger)
+                .child(err)
+                .into_any_element()
+        } else {
+            div()
+                .id("groq-summary-body")
+                .w_full()
+                .max_h(px(300.0))
+                .overflow_y_scroll()
+                .text_size(px(12.5))
+                .line_height(px(19.0))
+                .text_color(pal.text)
+                .child(text)
+                .into_any_element()
+        };
+
+        div()
+            .id("groq-summary-popover")
+            .absolute()
+            .top(px(64.0))
+            .right(px(14.0))
+            .w(px(380.0))
+            .max_w(px(420.0))
+            .rounded(px(8.0))
+            .bg(pal.glass)
+            .border_1()
+            .border_color(pal.border_strong)
+            .shadow_lg()
+            .overflow_hidden()
+            .occlude()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(1.0))
+                    .bg(specular_rim(pal)),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .px(px(12.0))
+                    .py(px(10.0))
+                    .border_b_1()
+                    .border_color(pal.line_soft)
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .min_w_0()
+                            .child(icon(IconKind::Sparkles, 15.0, pal.accent_fg))
+                            .child(
+                                div()
+                                    .text_size(px(12.5))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(pal.text)
+                                    .truncate()
+                                    .child(if thread_name.is_empty() {
+                                        t(lang, "Tóm tắt Groq AI", "Groq AI Summary").to_string()
+                                    } else {
+                                        format!("Tóm tắt · {thread_name}")
+                                    }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .when(!copy_txt.is_empty() && !loading, |el| {
+                                el.child(icon_btn(
+                                    "groq-sum-copy",
+                                    IconKind::Copy,
+                                    13.5,
+                                    false,
+                                    pal,
+                                    move |_, cx| {
+                                        if copy_to_clipboard(&copy_txt) {
+                                            st_copy.update(cx, |s, cx| {
+                                                let l = s.lang();
+                                                s.show_toast(
+                                                    t(l, "Đã chép bản tóm tắt", "Summary copied"),
+                                                    false,
+                                                    cx,
+                                                );
+                                            });
+                                        }
+                                    },
+                                ))
+                            })
+                            .child(icon_btn(
+                                "groq-sum-retry",
+                                IconKind::Refresh,
+                                13.5,
+                                false,
+                                pal,
+                                move |_, cx| {
+                                    groq::summarize_active_thread(st_retry.clone(), cx);
+                                },
+                            ))
+                            .child(icon_btn(
+                                "groq-sum-close",
+                                IconKind::Close,
+                                13.5,
+                                false,
+                                pal,
+                                move |_, cx| {
+                                    st_close.update(cx, |s, cx| {
+                                        s.groq_summary_open = false;
+                                        cx.notify();
+                                    });
+                                },
+                            )),
+                    ),
+            )
+            .child(div().w_full().p(px(12.0)).child(body_el))
             .into_any_element()
     }
 
@@ -2403,7 +2613,7 @@ fn render_empty_pane(
                     .mt(px(4.0))
                     .px(px(14.0))
                     .py(px(8.0))
-                    .rounded_full()
+                    .rounded(px(6.0))
                     .bg(pal.accent_soft)
                     .border_1()
                     .border_color(pal.border_strong)

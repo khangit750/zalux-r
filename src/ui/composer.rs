@@ -30,7 +30,7 @@ use gpui_component::input::{
 use gpui_component::tooltip::Tooltip;
 
 use crate::api;
-use crate::app::{AppEvent, AppStore, chat_actions, media_actions, spawn_bg};
+use crate::app::{AppEvent, AppStore, chat_actions, groq::{self, DraftAiMode}, media_actions, spawn_bg};
 use crate::emoji_shortcode;
 use crate::i18n::{Lang, t};
 use crate::ui::common::{
@@ -619,6 +619,7 @@ pub struct ComposerView {
     draft_input: Entity<TextareaState>,
     dismissed_picker_tab: Option<(usize, Instant)>,
     show_symbols: bool,
+    slash_open: bool,
     emoji_suggest_start: Option<usize>,
     emoji_suggestions: Vec<ShortcodeSuggestItem>,
     suggested_stickers: Vec<api::StickerHit>,
@@ -803,6 +804,7 @@ impl ComposerView {
                     }
                     this.emoji_suggest_start = None;
                     this.emoji_suggestions.clear();
+                    this.slash_open = false;
                     this.suggested_stickers.clear();
                     this.suggest_kw_last = None;
                     cx.notify();
@@ -819,6 +821,7 @@ impl ComposerView {
             draft_input,
             dismissed_picker_tab: None,
             show_symbols: false,
+            slash_open: false,
             emoji_suggest_start: None,
             emoji_suggestions: Vec::new(),
             suggested_stickers: Vec::new(),
@@ -1470,6 +1473,176 @@ impl ComposerView {
         row.into_any_element()
     }
 
+    fn render_snippets_bar(
+        &self,
+        query: &str,
+        lang: Lang,
+        pal: Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let templates = self.store.read(cx).shell_settings.quick_replies.clone();
+        let q_fold = fold_vi_ascii(query.trim());
+        let matches: Vec<String> = templates
+            .into_iter()
+            .filter(|t| q_fold.is_empty() || fold_vi_ascii(t).contains(&q_fold))
+            .take(8)
+            .collect();
+
+        let mut list = div()
+            .w_full()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(5.0))
+            .px(px(10.0))
+            .py(px(7.0))
+            .rounded(px(8.0))
+            .bg(pal.glass)
+            .border_1()
+            .border_color(pal.border_strong)
+            .shadow_md();
+
+        if matches.is_empty() {
+            list = list.child(
+                div()
+                    .text_size(px(11.5))
+                    .text_color(pal.muted)
+                    .child(t(
+                        lang,
+                        "Không có mẫu khớp — thêm câu mẫu trong Cài đặt → Phản hồi nhanh.",
+                        "No matching templates — add them in Settings → Quick Replies.",
+                    )),
+            );
+        } else {
+            for (idx, tpl) in matches.into_iter().enumerate() {
+                let preview: String = tpl.chars().take(48).collect();
+                let label = if tpl.chars().count() > 48 {
+                    format!("{preview}…")
+                } else {
+                    preview
+                };
+                let ins = tpl;
+                list = list.child(
+                    div()
+                        .id(SharedString::from(format!("comp-snippet-{idx}")))
+                        .px(px(9.0))
+                        .py(px(4.0))
+                        .rounded(px(6.0))
+                        .bg(pal.surface2)
+                        .border_1()
+                        .border_color(pal.border)
+                        .text_size(px(12.0))
+                        .text_color(pal.text)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(pal.accent_soft).border_color(pal.accent))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.slash_open = false;
+                            this.set_draft_and_focus(ins.clone(), window, cx);
+                        }))
+                        .child(label),
+                );
+            }
+        }
+
+        div()
+            .px(px(12.0))
+            .pt(px(4.0))
+            .child(list)
+            .into_any_element()
+    }
+
+    fn render_groq_draft_bar(
+        &self,
+        draft: &str,
+        busy: bool,
+        lang: Lang,
+        pal: Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let modes = [
+            (
+                "ai-polish",
+                DraftAiMode::Polish,
+                t(lang, "Viết lại lịch sự", "Polish tone"),
+            ),
+            (
+                "ai-spell",
+                DraftAiMode::FixSpelling,
+                t(lang, "Sửa chính tả", "Fix grammar"),
+            ),
+            (
+                "ai-en",
+                DraftAiMode::TranslateEn,
+                t(lang, "Dịch Tiếng Anh", "To English"),
+            ),
+            (
+                "ai-vi",
+                DraftAiMode::TranslateVi,
+                t(lang, "Dịch Tiếng Việt", "To Vietnamese"),
+            ),
+        ];
+
+        let mut bar = div()
+            .w_full()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(6.0))
+            .px(px(10.0))
+            .py(px(7.0))
+            .rounded(px(8.0))
+            .bg(pal.glass)
+            .border_1()
+            .border_color(pal.border_strong)
+            .shadow_md()
+            .child(icon(IconKind::Sparkles, 14.0, pal.accent_fg));
+
+        if busy {
+            bar = bar.child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(pal.muted)
+                    .child(t(
+                        lang,
+                        "Groq AI đang xử lý câu chữ…",
+                        "Groq AI is rewriting…",
+                    )),
+            );
+        } else {
+            for (id, mode, lbl) in modes {
+                let st_ai = self.store.clone();
+                let text_now = draft.to_string();
+                bar = bar.child(
+                    div()
+                        .id(id)
+                        .px(px(9.0))
+                        .py(px(4.0))
+                        .rounded(px(6.0))
+                        .bg(pal.surface2)
+                        .border_1()
+                        .border_color(pal.border)
+                        .text_size(px(12.0))
+                        .text_color(pal.text)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(pal.accent_soft).border_color(pal.accent))
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            st_ai.update(cx, |s, _| s.groq_menu_open = false);
+                            groq::transform_draft_now(st_ai.clone(), mode, text_now.clone(), cx);
+                        })
+                        .child(lbl),
+                );
+            }
+        }
+
+        div()
+            .px(px(12.0))
+            .pt(px(4.0))
+            .child(bar)
+            .into_any_element()
+    }
+
     fn render_sticker_suggest_bar(
         &self,
         beside_emoji_picker: bool,
@@ -1994,6 +2167,15 @@ impl ComposerView {
 
         let store_img = self.store.clone();
         let store_file = self.store.clone();
+        let (groq_enabled, groq_menu_open, groq_busy) = {
+            let s = self.store.read(cx);
+            (
+                s.shell_settings.groq_enabled,
+                s.groq_menu_open,
+                s.groq_draft_busy,
+            )
+        };
+        let slash_active = self.slash_open;
 
         let kbd_hint = if send_on_enter {
             t(
@@ -2162,6 +2344,108 @@ impl ComposerView {
                     }))
                     .child("Aa"),
             )
+            // 5. Mẫu tin nhắn nhanh (/)
+            .child(
+                div()
+                    .id("tool-snippets")
+                    .h(px(30.0))
+                    .px(px(7.0))
+                    .rounded(px(6.0))
+                    .bg(if slash_active {
+                        pal.accent_soft
+                    } else {
+                        gpui::transparent_black()
+                    })
+                    .when(slash_active, |el| {
+                        el.border_1().border_color(hexa(0x0b7cff, 0.28))
+                    })
+                    .text_color(if slash_active { pal.accent_fg } else { pal.muted })
+                    .text_size(px(12.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_shrink_0()
+                    .cursor_pointer()
+                    .hover(move |s| {
+                        s.bg(if slash_active {
+                            pal.accent_soft
+                        } else {
+                            pal.hover_subtle
+                        })
+                    })
+                    .tooltip(move |window, cx| {
+                        Tooltip::new(t(
+                            lang,
+                            "Mẫu tin nhắn nhanh (hoặc gõ /)",
+                            "Quick snippets (or type /)",
+                        ))
+                        .build(window, cx)
+                    })
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.slash_open = !this.slash_open;
+                        this.focus_draft(window, cx);
+                        cx.notify();
+                    }))
+                    .child("/"),
+            )
+            // 6. Groq AI viết lại / dịch (chỉ hiện khi bật Groq AI)
+            .when(groq_enabled, |row| {
+                let st_ai = self.store.clone();
+                let active = groq_menu_open || groq_busy;
+                row.child(
+                    div()
+                        .id("tool-groq-ai")
+                        .h(px(30.0))
+                        .px(px(8.0))
+                        .rounded(px(6.0))
+                        .bg(if active {
+                            pal.accent_soft
+                        } else {
+                            gpui::transparent_black()
+                        })
+                        .when(active, |el| {
+                            el.border_1().border_color(hexa(0x0b7cff, 0.28))
+                        })
+                        .text_color(if active { pal.accent_fg } else { pal.muted })
+                        .text_size(px(11.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .flex_shrink_0()
+                        .cursor_pointer()
+                        .hover(move |s| {
+                            s.bg(if active {
+                                pal.accent_soft
+                            } else {
+                                pal.hover_subtle
+                            })
+                        })
+                        .tooltip(move |window, cx| {
+                            Tooltip::new(t(
+                                lang,
+                                "Groq AI · Viết lại / Dịch tin nhắn",
+                                "Groq AI · Rewrite / Translate",
+                            ))
+                            .build(window, cx)
+                        })
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            st_ai.update(cx, |s, cx| {
+                                s.groq_menu_open = !s.groq_menu_open;
+                                cx.notify();
+                            });
+                        })
+                        .child(icon(
+                            IconKind::Sparkles,
+                            13.5,
+                            if active { pal.accent_fg } else { pal.muted },
+                        ))
+                        .child("AI"),
+                )
+            })
             .child(div().flex_1())
             .child(
                 div()
@@ -2192,6 +2476,8 @@ impl Render for ComposerView {
             is_group,
             group_members,
             reply_to,
+            groq_menu_open,
+            groq_busy,
         ) = {
             let s = self.store.read(cx);
             let active_thread = s.active_thread();
@@ -2209,6 +2495,8 @@ impl Render for ComposerView {
                 grp,
                 s.group_info.members.clone(),
                 s.reply_to.clone(),
+                s.groq_menu_open,
+                s.groq_draft_busy,
             )
         };
 
@@ -2282,6 +2570,23 @@ impl Render for ComposerView {
             if !self.emoji_suggestions.is_empty() {
                 root = root.child(self.render_shortcode_bar(&draft, start_idx, pal, cx));
             }
+        }
+
+        // Gợi ý mẫu tin nhắn nhanh (khi gõ `/` đầu dòng hoặc bấm nút `/`).
+        let slash_query = if self.slash_open {
+            Some(String::new())
+        } else if draft.starts_with('/') && !draft.contains('\n') && draft.len() <= 24 {
+            Some(draft[1..].to_string())
+        } else {
+            None
+        };
+        if let Some(ref sq) = slash_query {
+            root = root.child(self.render_snippets_bar(sq, lang, pal, cx));
+        }
+
+        // Menu Groq AI viết lại / dịch tin nhắn đang soạn.
+        if groq_menu_open || groq_busy {
+            root = root.child(self.render_groq_draft_bar(&draft, groq_busy, lang, pal, cx));
         }
 
         // Gợi ý sticker dạng thẻ nổi overlay (hiện cả khi đang mở Emoji Picker để bổ sung ngay khi chọn emoji!).

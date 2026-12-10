@@ -4659,15 +4659,6 @@ fn render_thread_row(
     } else {
         gpui::transparent_black()
     };
-    let row_border = if active {
-        if pal.is_dark {
-            hexa(0x3f9bff, 0.28)
-        } else {
-            hexa(0x0068ff, 0.24)
-        }
-    } else {
-        gpui::transparent_black()
-    };
     let hover_bg = if active {
         pal.accent_soft
     } else if pal.is_dark {
@@ -4693,19 +4684,30 @@ fn render_thread_row(
                 .id(ElementId::Name(SharedString::from(format!(
                     "{id_prefix}-{tid}"
                 ))))
+                .relative()
                 .w_full()
                 .h_full()
                 .overflow_hidden()
-                .px(px(9.0))
-                .rounded(px(7.0))
+                .px(px(10.0))
+                .rounded(px(6.0))
                 .bg(row_bg)
-                .border_1()
-                .border_color(row_border)
                 .flex()
                 .items_center()
                 .gap(px(10.0))
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover_bg))
+                .when(active, |el| {
+                    el.child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .top(px(8.0))
+                            .bottom(px(8.0))
+                            .w(px(3.0))
+                            .rounded(px(2.0))
+                            .bg(pal.accent),
+                    )
+                })
                 .on_click(move |_, _, cx| {
                     cx.stop_propagation();
                     st_left.update(cx, |s, cx| {

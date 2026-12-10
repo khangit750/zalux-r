@@ -73,94 +73,144 @@ pub fn is_light_theme(theme: &str) -> bool {
 
 /// Bảng màu Obsidian Dark (mặc định, hỗ trợ Liquid Glass qua `WindowBackgroundAppearance::Blurred`).
 pub fn dark_palette() -> Palette {
-    Palette {
-        is_dark: true,
-        bg: hexa(0x070a10, 0.78),
-        bg2: hexa(0x0b101b, 0.80),
-        rail: hexa(0x070a12, 0.78),
-        rail_fg: hex(0x8a97ad),
-        rail_hover: hexa(0xffffff, 0.08),
-        rail_active: hexa(0x0b7cff, 0.18),
-        panel2: hexa(0x121826, 0.86),
-        chat_bg: hexa(0x090d16, 0.90),
-        surface: hexa(0x111724, 0.88),
-        surface2: hexa(0x161f30, 0.88),
-        surface3: hexa(0x1e283b, 0.92),
-        glass: hexa(0x0f1728, 0.84),
-        border: hexa(0xffffff, 0.11),
-        line_soft: hexa(0xffffff, 0.065),
-        border_strong: hexa(0xffffff, 0.18),
-        pinned_bg: hexa(0x101828, 0.78),
-        composer_bg: hexa(0x0e1524, 0.88),
-        hover_subtle: hexa(0xffffff, 0.065),
-        text: hex(0xeef3fb),
-        text2: hex(0xbcc7d9),
-        muted: hex(0x8a97ad),
-        faint: hex(0x6f7c93),
-        accent: hex(0x0b7cff),
-        accent2: hex(0x3f9bff),
-        accent_fg: hex(0x7cb9ff),
-        accent_soft: hexa(0x0b7cff, 0.16),
-        accent_ink: hex(0xffffff),
-        badge: hex(0xff3b3b),
-        green: hex(0x22c55e),
-        mine: hex(0x173e73),
-        mine_border: hexa(0x60a8ff, 0.30),
-        danger: hex(0xf05d67),
-        star: hex(0xeab954),
-        amber: hex(0xf59e0b),
-        overlay: hexa(0x03060c, 0.64),
-    }
+    palette_with("dark", "subtle", "zalo")
 }
 
 /// Bảng màu giao diện Sáng (Light Theme, hỗ trợ Liquid Glass mờ nhẹ thanh lịch).
 pub fn light_palette() -> Palette {
-    Palette {
-        is_dark: false,
-        bg: hexa(0xf2f5f9, 0.82),
-        bg2: hexa(0xffffff, 0.80),
-        rail: hexa(0x0068ff, 0.90),
-        rail_fg: hexa(0xffffff, 0.88),
-        rail_hover: hexa(0xffffff, 0.16),
-        rail_active: hexa(0xffffff, 0.24),
-        panel2: hexa(0xf8fafc, 0.86),
-        chat_bg: hexa(0xeaf0f6, 0.92),
-        surface: hexa(0xffffff, 0.94),
-        surface2: hexa(0xf3f6fa, 0.90),
-        surface3: hexa(0xe6ebf2, 0.92),
-        glass: hexa(0xffffff, 0.86),
-        border: hexa(0x0f172a, 0.09),
-        line_soft: hexa(0x0f172a, 0.06),
-        border_strong: hexa(0x0f172a, 0.15),
-        pinned_bg: hexa(0xf8fafc, 0.82),
-        composer_bg: hexa(0xffffff, 0.90),
-        hover_subtle: hexa(0x0f172a, 0.055),
-        text: hex(0x111827),
-        text2: hex(0x374151),
-        muted: hex(0x6b7280),
-        faint: hex(0x8c95a3),
-        accent: hex(0x0068ff),
-        accent2: hex(0x1877ff),
-        accent_fg: hex(0x005ae0),
-        accent_soft: hexa(0x0068ff, 0.10),
-        accent_ink: hex(0xffffff),
-        badge: hex(0xff3b3b),
-        green: hex(0x16a34a),
-        mine: hex(0xe5f1ff),
-        mine_border: hexa(0x0068ff, 0.18),
-        danger: hex(0xd92d20),
-        star: hex(0xd97706),
-        amber: hex(0xd97706),
-        overlay: hexa(0x0f172a, 0.40),
+    palette_with("light", "subtle", "zalo")
+}
+
+/// Tạo bảng màu theo `theme` (`"light"` | `"dark"`), `glass_intensity` (`"subtle"` | `"clear"` | `"solid"`),
+/// và `accent_preset` (`"zalo"` | `"ocean"` | `"emerald"` | `"slate"`).
+pub fn palette_with(theme: &str, glass_intensity: &str, accent_preset: &str) -> Palette {
+    let is_light = is_light_theme(theme);
+    let (a_chrome, a_chat, a_glass, a_surf) = match glass_intensity.trim().to_ascii_lowercase().as_str() {
+        "clear" => (0.64_f32, 0.80_f32, 0.72_f32, 0.78_f32),
+        "solid" => (1.00_f32, 1.00_f32, 0.98_f32, 1.00_f32),
+        _ => (0.80_f32, 0.91_f32, 0.85_f32, 0.90_f32),
+    };
+    let (acc_d, acc2_d, acc_fg_d, mine_d, acc_l, acc2_l, acc_fg_l, rail_l, mine_l) =
+        match accent_preset.trim().to_ascii_lowercase().as_str() {
+            "ocean" => (
+                0x0ea5e9, 0x38bdf8, 0x7dd3fc, 0x12455e, 0x0284c7, 0x0ea5e9, 0x0369a1, 0x0369a1,
+                0xe0f2fe,
+            ),
+            "emerald" => (
+                0x10b981, 0x34d399, 0x6ee7b7, 0x104735, 0x059669, 0x10b981, 0x047857, 0x047857,
+                0xd1fae5,
+            ),
+            "slate" => (
+                0x64748b, 0x94a3b8, 0xcbd5e1, 0x263142, 0x334155, 0x475569, 0x1e293b, 0x1e293b,
+                0xe2e8f0,
+            ),
+            _ => (
+                0x0b7cff, 0x3f9bff, 0x7cb9ff, 0x173e73, 0x0068ff, 0x1877ff, 0x005ae0, 0x0068ff,
+                0xe5f1ff,
+            ),
+        };
+
+    if is_light {
+        Palette {
+            is_dark: false,
+            bg: hexa(0xf2f5f9, a_chrome),
+            bg2: hexa(0xffffff, a_chrome),
+            rail: hexa(rail_l, (a_chrome + 0.10).min(1.0)),
+            rail_fg: hexa(0xffffff, 0.88),
+            rail_hover: hexa(0xffffff, 0.16),
+            rail_active: hexa(0xffffff, 0.24),
+            panel2: hexa(0xf8fafc, a_surf),
+            chat_bg: hexa(0xeaf0f6, a_chat),
+            surface: hexa(0xffffff, (a_surf + 0.04).min(1.0)),
+            surface2: hexa(0xf3f6fa, a_surf),
+            surface3: hexa(0xe6ebf2, (a_surf + 0.02).min(1.0)),
+            glass: hexa(0xffffff, a_glass),
+            border: hexa(0x0f172a, 0.09),
+            line_soft: hexa(0x0f172a, 0.06),
+            border_strong: hexa(0x0f172a, 0.15),
+            pinned_bg: hexa(0xf8fafc, a_glass),
+            composer_bg: hexa(0xffffff, (a_surf + 0.02).min(1.0)),
+            hover_subtle: hexa(0x0f172a, 0.055),
+            text: hex(0x111827),
+            text2: hex(0x374151),
+            muted: hex(0x6b7280),
+            faint: hex(0x8c95a3),
+            accent: hex(acc_l),
+            accent2: hex(acc2_l),
+            accent_fg: hex(acc_fg_l),
+            accent_soft: hexa(acc_l, 0.11),
+            accent_ink: hex(0xffffff),
+            badge: hex(0xff3b3b),
+            green: hex(0x16a34a),
+            mine: hex(mine_l),
+            mine_border: hexa(acc_l, 0.20),
+            danger: hex(0xd92d20),
+            star: hex(0xd97706),
+            amber: hex(0xd97706),
+            overlay: hexa(0x0f172a, 0.40),
+        }
+    } else {
+        Palette {
+            is_dark: true,
+            bg: hexa(0x070a10, a_chrome),
+            bg2: hexa(0x0b101b, a_chrome),
+            rail: hexa(0x070a12, a_chrome),
+            rail_fg: hex(0x8a97ad),
+            rail_hover: hexa(0xffffff, 0.08),
+            rail_active: hexa(acc_d, 0.18),
+            panel2: hexa(0x121826, a_surf),
+            chat_bg: hexa(0x090d16, a_chat),
+            surface: hexa(0x111724, a_surf),
+            surface2: hexa(0x161f30, a_surf),
+            surface3: hexa(0x1e283b, (a_surf + 0.04).min(1.0)),
+            glass: hexa(0x0f1728, a_glass),
+            border: hexa(0xffffff, 0.11),
+            line_soft: hexa(0xffffff, 0.065),
+            border_strong: hexa(0xffffff, 0.18),
+            pinned_bg: hexa(0x101828, a_glass),
+            composer_bg: hexa(0x0e1524, (a_surf + 0.02).min(1.0)),
+            hover_subtle: hexa(0xffffff, 0.065),
+            text: hex(0xeef3fb),
+            text2: hex(0xbcc7d9),
+            muted: hex(0x8a97ad),
+            faint: hex(0x6f7c93),
+            accent: hex(acc_d),
+            accent2: hex(acc2_d),
+            accent_fg: hex(acc_fg_d),
+            accent_soft: hexa(acc_d, 0.16),
+            accent_ink: hex(0xffffff),
+            badge: hex(0xff3b3b),
+            green: hex(0x22c55e),
+            mine: hex(mine_d),
+            mine_border: hexa(acc2_d, 0.30),
+            danger: hex(0xf05d67),
+            star: hex(0xeab954),
+            amber: hex(0xf59e0b),
+            overlay: hexa(0x03060c, 0.64),
+        }
     }
 }
 
-/// Trả về bảng màu ứng với `shell_settings.theme` (`"light"` | `"dark"` | `"system"`).
-pub fn palette(theme: &str) -> Palette {
-    if is_light_theme(theme) {
-        light_palette()
+/// Viền sáng specular mảnh ở mép trên các bề mặt kính Liquid Glass.
+#[inline]
+pub fn specular_rim(pal: Palette) -> Hsla {
+    if pal.is_dark {
+        hexa(0xffffff, 0.16)
     } else {
-        dark_palette()
+        hexa(0xffffff, 0.65)
+    }
+}
+
+/// Trả về bảng màu ứng với `shell_settings.theme`, đồng thời áp `glass_intensity` & `accent_preset`.
+pub fn palette(theme: &str) -> Palette {
+    #[cfg(test)]
+    {
+        palette_with(theme, "subtle", "zalo")
+    }
+    #[cfg(not(test))]
+    {
+        let cfg = crate::system::window_state::settings();
+        palette_with(theme, &cfg.glass_intensity, &cfg.accent_preset)
     }
 }
 

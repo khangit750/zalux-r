@@ -267,6 +267,8 @@ impl RootShell {
                     || s.sticker_open
                     || s.settings_open
                     || s.accounts_modal_open
+                    || s.groq_summary_open
+                    || s.groq_menu_open
                     || s.sync_open
                     || s.storage_modal_open
                     || s.contact_manager_open.is_some()

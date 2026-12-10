@@ -34,6 +34,8 @@ fn keyring_service_name() -> String {
 }
 #[cfg(not(test))]
 const MASTER_KEY_USER: &str = "master_key_v1";
+#[cfg(not(test))]
+const GROQ_KEY_USER: &str = "groq_api_key_v1";
 const HKDF_SALT: &[u8] = b"zalux-r-vault-v1";
 const ARGON2_PREFIX: &str = "argon2id$";
 
@@ -177,6 +179,49 @@ pub fn load_or_create_master_key() -> Option<[u8; 32]> {
                 warn_vault_once(&e);
                 None
             }
+        }
+    }
+}
+
+/// Lưu hoặc xoá Groq API Key trong OS Keyring (Credential Manager / Keychain / Secret Service).
+pub fn save_groq_api_key(key: &str) -> Result<(), String> {
+    #[cfg(test)]
+    {
+        let _ = key;
+        return Err("OS Keyring bị vô hiệu hoá trong #[cfg(test)]".to_string());
+    }
+    #[cfg(not(test))]
+    {
+        let svc = keyring_service_name();
+        let entry = keyring::Entry::new(&svc, GROQ_KEY_USER).map_err(|e| e.to_string())?;
+        let trimmed = key.trim();
+        if trimmed.is_empty() {
+            match entry.delete_credential() {
+                Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+                Err(e) => Err(e.to_string()),
+            }
+        } else {
+            entry.set_password(trimmed).map_err(|e| e.to_string())
+        }
+    }
+}
+
+/// Đọc Groq API Key từ OS Keyring (trả `None` nếu chưa cấu hình hoặc keyring lỗi).
+pub fn load_groq_api_key() -> Option<String> {
+    #[cfg(test)]
+    {
+        return None;
+    }
+    #[cfg(not(test))]
+    {
+        let svc = keyring_service_name();
+        let entry = keyring::Entry::new(&svc, GROQ_KEY_USER).ok()?;
+        match entry.get_password() {
+            Ok(val) => {
+                let t = val.trim().to_string();
+                if t.is_empty() { None } else { Some(t) }
+            }
+            Err(_) => None,
         }
     }
 }

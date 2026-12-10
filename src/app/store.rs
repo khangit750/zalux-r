@@ -151,6 +151,15 @@ pub struct AppStore {
     pub logout_wipe: bool,
     pub settings_open: bool,
     pub accounts_modal_open: bool,
+    pub accounts_delete_confirm: Option<String>,
+    pub groq_summary_open: bool,
+    pub groq_summary_loading: bool,
+    pub groq_summary_text: String,
+    pub groq_summary_error: String,
+    pub groq_summary_thread: String,
+    pub groq_summary_seq: u64,
+    pub groq_draft_busy: bool,
+    pub groq_menu_open: bool,
     /// Tab ưu tiên khi mở modal Thiết lập (`Some(4)` = tab Hệ thống khi bấm nút cài đặt có update).
     pub settings_target_tab: Option<usize>,
     /// Trạng thái kiểm tra / tải / áp dụng cập nhật tự động.
@@ -375,6 +384,15 @@ impl AppStore {
             logout_wipe: false,
             settings_open: false,
             accounts_modal_open: false,
+            accounts_delete_confirm: None,
+            groq_summary_open: false,
+            groq_summary_loading: false,
+            groq_summary_text: String::new(),
+            groq_summary_error: String::new(),
+            groq_summary_thread: String::new(),
+            groq_summary_seq: 0,
+            groq_draft_busy: false,
+            groq_menu_open: false,
             settings_target_tab: None,
             update_state: crate::system::updater::UpdateState::default(),
             sync_open: false,
@@ -660,6 +678,14 @@ impl AppStore {
         self.poll_copy_detail.clear();
         self.create_group_open = false;
         self.invite_group_open = false;
+        self.groq_summary_open = false;
+        self.groq_summary_loading = false;
+        self.groq_summary_text.clear();
+        self.groq_summary_error.clear();
+        self.groq_summary_thread.clear();
+        self.groq_draft_busy = false;
+        self.groq_menu_open = false;
+        self.accounts_delete_confirm = None;
         self.profile_modal_open = false;
         self.contact_manager_open = None;
         self.storage_modal_open = false;
@@ -817,6 +843,7 @@ impl AppStore {
         self.react_for = None;
         self.react_more_open = false;
         self.side_filter_open = false;
+        self.groq_menu_open = false;
     }
 
     pub fn close_overlay_modals(&mut self) {
@@ -845,10 +872,20 @@ impl AppStore {
         self.msg_preview_modal = None;
         self.settings_open = false;
         self.accounts_modal_open = false;
+        self.accounts_delete_confirm = None;
+        self.groq_summary_open = false;
         self.sync_open = false;
         self.storage_modal_open = false;
         self.contact_manager_open = None;
         self.logout_confirm = false;
+        self.groq_summary_open = false;
+        self.groq_summary_loading = false;
+        self.groq_summary_text.clear();
+        self.groq_summary_error.clear();
+        self.groq_summary_thread.clear();
+        self.groq_draft_busy = false;
+        self.groq_menu_open = false;
+        self.accounts_delete_confirm = None;
         self.profile_modal_open = false;
     }
 

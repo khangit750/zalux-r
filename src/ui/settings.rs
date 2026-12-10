@@ -13,7 +13,7 @@ use gpui_component::Sizable as _;
 use gpui_component::input::{Input, InputEvent, InputState};
 use serde_json::json;
 
-use crate::app::{AppStore, call_actions, media_cache, open_external, social_actions, updater_actions};
+use crate::app::{AppStore, call_actions, groq, media_cache, open_external, social_actions, updater_actions};
 use crate::i18n::{Lang, t};
 use crate::system::updater::{self, UpdatePhase, UpdateState};
 use crate::system::{SystemManager, sound, window_state};
@@ -526,6 +526,7 @@ pub struct SettingsModalView {
     pin_input: Entity<InputState>,
     qr_input: Entity<InputState>,
     qr_edit_input: Entity<InputState>,
+    groq_key_input: Entity<InputState>,
     editing_qr_idx: Option<usize>,
     last_lang: Lang,
     _subs: Vec<Subscription>,
@@ -544,8 +545,8 @@ impl SettingsModalView {
         let qr_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t(
                 lang,
-                "Thêm câu phản hồi nhanh mới (tối đa 5 câu)…",
-                "Add a new quick reply (up to 5)…",
+                "Thêm mẫu câu mới (tối đa 12, gõ / trong chat để chèn)…",
+                "Add a new quick reply / snippet (up to 12, type / in chat)…",
             ))
         });
         let qr_edit_input = cx.new(|cx| {
@@ -554,6 +555,15 @@ impl SettingsModalView {
                 "Nhập nội dung phản hồi nhanh…",
                 "Enter quick reply message…",
             ))
+        });
+        let groq_key_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t(
+                    lang,
+                    "gsk_... (lưu an toàn trong Keyring)",
+                    "gsk_... (stored securely in Keyring)",
+                ))
+                .masked(true)
         });
 
         let mut subs = Vec::new();
@@ -591,6 +601,15 @@ impl SettingsModalView {
                 }
             },
         ));
+        subs.push(cx.subscribe_in(
+            &groq_key_input,
+            window,
+            |this, _, ev: &InputEvent, window, cx| {
+                if matches!(ev, InputEvent::PressEnter { .. }) {
+                    this.save_groq_key(window, cx);
+                }
+            },
+        ));
 
         Self {
             store,
@@ -602,6 +621,7 @@ impl SettingsModalView {
             pin_input,
             qr_input,
             qr_edit_input,
+            groq_key_input,
             editing_qr_idx: None,
             last_lang: lang,
             _subs: subs,
@@ -693,12 +713,39 @@ impl SettingsModalView {
             return;
         }
         let mut next = self.store.read(cx).shell_settings.quick_replies.clone();
-        if next.len() >= 5 {
+        if next.len() >= 12 {
             return;
         }
         next.push(text);
         apply_shell_patch(&self.store, json!({ "quick_replies": next }), Some(window), cx);
         self.qr_input.update(cx, |inp, cx| {
+            inp.set_value("", window, cx);
+        });
+    }
+
+    fn save_groq_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let key = self.groq_key_input.read(cx).value().trim().to_string();
+        if key.is_empty() {
+            return;
+        }
+        let res = zalo_app::vault::save_groq_api_key(&key);
+        self.store.update(cx, |s, cx| {
+            let lang = s.lang();
+            match res {
+                Ok(()) => s.show_toast(
+                    t(
+                        lang,
+                        "Đã lưu Groq API Key an toàn vào Keyring!",
+                        "Saved Groq API Key to OS Keyring!",
+                    ),
+                    false,
+                    cx,
+                ),
+                Err(err) => s.show_toast(err, true, cx),
+            }
+            cx.notify();
+        });
+        self.groq_key_input.update(cx, |inp, cx| {
             inp.set_value("", window, cx);
         });
     }
@@ -748,14 +795,30 @@ impl SettingsModalView {
         lang: Lang,
         cfg: &window_state::ShellSettings,
         pal: Palette,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         let cur_lang = lang.code();
         let cur_theme = cfg.theme.clone();
         let cur_font = cfg.font_size.clone();
+        let cur_glass = cfg.glass_intensity.clone();
+        let cur_accent = cfg.accent_preset.clone();
+        let groq_enabled = cfg.groq_enabled;
+        let groq_model = cfg.groq_model.clone();
+        let has_groq_key = zalo_app::vault::load_groq_api_key().is_some();
 
         let st_th_dark = self.store.clone();
         let st_th_light = self.store.clone();
         let st_th_sys = self.store.clone();
+        let st_gl_sub = self.store.clone();
+        let st_gl_clr = self.store.clone();
+        let st_gl_sol = self.store.clone();
+        let st_ac_zalo = self.store.clone();
+        let st_ac_ocean = self.store.clone();
+        let st_ac_em = self.store.clone();
+        let st_ac_slate = self.store.clone();
+        let st_groq_sw = self.store.clone();
+        let st_groq_del = self.store.clone();
+        let st_groq_test = self.store.clone();
         let st_lang_vi = self.store.clone();
         let st_lang_en = self.store.clone();
         let st_fn_sm = self.store.clone();
@@ -917,6 +980,127 @@ impl SettingsModalView {
                             apply_shell_patch(
                                 &st_fn_lg,
                                 json!({ "font_size": "lg" }),
+                                Some(window),
+                                cx,
+                            );
+                        },
+                    ),
+                ],
+            ))
+            // 4. Độ mờ Liquid Glass
+            .child(inline_seg_card(
+                IconKind::Sparkles,
+                t(lang, "Liquid Glass", "Liquid Glass"),
+                pal,
+                vec![
+                    seg_btn(
+                        "set-glass-subtle",
+                        None,
+                        t(lang, "Mờ nhẹ", "Subtle"),
+                        cur_glass == "subtle" || cur_glass.is_empty(),
+                        pal,
+                        move |window, cx| {
+                            apply_shell_patch(
+                                &st_gl_sub,
+                                json!({ "glass_intensity": "subtle" }),
+                                Some(window),
+                                cx,
+                            );
+                        },
+                    ),
+                    seg_btn(
+                        "set-glass-clear",
+                        None,
+                        t(lang, "Kính trong", "Clear"),
+                        cur_glass == "clear",
+                        pal,
+                        move |window, cx| {
+                            apply_shell_patch(
+                                &st_gl_clr,
+                                json!({ "glass_intensity": "clear" }),
+                                Some(window),
+                                cx,
+                            );
+                        },
+                    ),
+                    seg_btn(
+                        "set-glass-solid",
+                        None,
+                        t(lang, "Đặc", "Solid"),
+                        cur_glass == "solid",
+                        pal,
+                        move |window, cx| {
+                            apply_shell_patch(
+                                &st_gl_sol,
+                                json!({ "glass_intensity": "solid" }),
+                                Some(window),
+                                cx,
+                            );
+                        },
+                    ),
+                ],
+            ))
+            // 5. Màu nhấn (Accent preset)
+            .child(inline_seg_card(
+                IconKind::Star,
+                t(lang, "Màu nhấn", "Accent color"),
+                pal,
+                vec![
+                    seg_btn(
+                        "set-acc-zalo",
+                        None,
+                        "Zalo",
+                        cur_accent == "zalo" || cur_accent.is_empty(),
+                        pal,
+                        move |window, cx| {
+                            apply_shell_patch(
+                                &st_ac_zalo,
+                                json!({ "accent_preset": "zalo" }),
+                                Some(window),
+                                cx,
+                            );
+                        },
+                    ),
+                    seg_btn(
+                        "set-acc-ocean",
+                        None,
+                        t(lang, "Biển", "Ocean"),
+                        cur_accent == "ocean",
+                        pal,
+                        move |window, cx| {
+                            apply_shell_patch(
+                                &st_ac_ocean,
+                                json!({ "accent_preset": "ocean" }),
+                                Some(window),
+                                cx,
+                            );
+                        },
+                    ),
+                    seg_btn(
+                        "set-acc-emerald",
+                        None,
+                        t(lang, "Ngọc", "Emerald"),
+                        cur_accent == "emerald",
+                        pal,
+                        move |window, cx| {
+                            apply_shell_patch(
+                                &st_ac_em,
+                                json!({ "accent_preset": "emerald" }),
+                                Some(window),
+                                cx,
+                            );
+                        },
+                    ),
+                    seg_btn(
+                        "set-acc-slate",
+                        None,
+                        t(lang, "Chì", "Slate"),
+                        cur_accent == "slate",
+                        pal,
+                        move |window, cx| {
+                            apply_shell_patch(
+                                &st_ac_slate,
+                                json!({ "accent_preset": "slate" }),
                                 Some(window),
                                 cx,
                             );
@@ -1185,6 +1369,196 @@ impl SettingsModalView {
                                     .child(t(lang, "Dung lượng", "Storage"))
                             }),
                     )
+            })
+            .child(
+                div()
+                    .mt(px(4.0))
+                    .child(section_title(
+                        t(lang, "Trợ lý Groq AI (theo yêu cầu)", "Groq AI Assistant (on-demand)"),
+                        pal,
+                    )),
+            )
+            .child(toggle_row(
+                "set-groq-enabled",
+                IconKind::Sparkles,
+                t(lang, "Bật Groq AI (Tóm tắt & Dịch / Viết lại)", "Enable Groq AI"),
+                t(
+                    lang,
+                    "Chỉ gọi AI khi bạn bấm nút. API Key lưu mã hoá trong OS Keyring.",
+                    "Only runs when clicked. API Key is stored securely in OS Keyring.",
+                ),
+                groq_enabled,
+                false,
+                pal,
+                move |v, window, cx| {
+                    apply_shell_patch(&st_groq_sw, json!({ "groq_enabled": v }), Some(window), cx);
+                },
+            ))
+            .child({
+                let on_save_key = cx.listener(|this, _, window, cx| {
+                    this.save_groq_key(window, cx);
+                });
+                let mut model_chips = div().flex().flex_wrap().items_center().gap(px(5.0));
+                for (mid, mlbl) in groq::GROQ_PRESET_MODELS {
+                    let active_m = groq_model == *mid;
+                    let st_m = self.store.clone();
+                    let mid_str = (*mid).to_string();
+                    model_chips = model_chips.child(
+                        div()
+                            .id(SharedString::from(format!("set-groq-m-{mid}")))
+                            .px(px(8.0))
+                            .py(px(4.0))
+                            .rounded(px(6.0))
+                            .bg(if active_m {
+                                pal.accent_soft
+                            } else {
+                                pal.surface
+                            })
+                            .border_1()
+                            .border_color(if active_m { pal.accent } else { pal.border })
+                            .text_size(px(11.5))
+                            .font_weight(if active_m {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
+                            .text_color(if active_m { pal.accent_fg } else { pal.text2 })
+                            .cursor_pointer()
+                            .on_click(move |_, window, cx| {
+                                cx.stop_propagation();
+                                apply_shell_patch(
+                                    &st_m,
+                                    json!({ "groq_model": mid_str }),
+                                    Some(window),
+                                    cx,
+                                );
+                            })
+                            .child(*mlbl),
+                    );
+                }
+
+                div()
+                    .w_full()
+                    .p(px(12.0))
+                    .rounded(px(8.0))
+                    .bg(pal.surface2)
+                    .border_1()
+                    .border_color(pal.border)
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .w_full()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(pal.text2)
+                                    .child("Groq API Key"),
+                            )
+                            .child(
+                                div()
+                                    .px(px(7.0))
+                                    .py(px(2.0))
+                                    .rounded(px(6.0))
+                                    .bg(if has_groq_key {
+                                        hexa(0x22c55e, 0.14)
+                                    } else {
+                                        pal.surface3
+                                    })
+                                    .text_size(px(11.0))
+                                    .text_color(if has_groq_key {
+                                        pal.green
+                                    } else {
+                                        pal.muted
+                                    })
+                                    .child(if has_groq_key {
+                                        t(lang, "Đã lưu trong Keyring ✓", "Saved in Keyring ✓")
+                                    } else {
+                                        t(lang, "Chưa cấu hình", "Not configured")
+                                    }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .child(div().flex_1().child(Input::new(&self.groq_key_input).small().w_full()))
+                            .child(
+                                div()
+                                    .id("set-groq-save")
+                                    .px(px(10.0))
+                                    .py(px(5.0))
+                                    .rounded(px(6.0))
+                                    .bg(pal.accent)
+                                    .text_color(pal.accent_ink)
+                                    .text_size(px(11.5))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .cursor_pointer()
+                                    .hover(move |s| s.bg(pal.accent2))
+                                    .on_click(on_save_key)
+                                    .child(t(lang, "Lưu Key", "Save Key")),
+                            )
+                            .when(has_groq_key, |row| {
+                                row.child(
+                                    div()
+                                        .id("set-groq-test")
+                                        .px(px(9.0))
+                                        .py(px(5.0))
+                                        .rounded(px(6.0))
+                                        .bg(pal.surface)
+                                        .border_1()
+                                        .border_color(pal.border_strong)
+                                        .text_size(px(11.5))
+                                        .text_color(pal.text)
+                                        .cursor_pointer()
+                                        .hover(move |s| s.bg(pal.surface3))
+                                        .on_click(move |_, _, cx| {
+                                            cx.stop_propagation();
+                                            groq::test_groq_connection_now(st_groq_test.clone(), cx);
+                                        })
+                                        .child(t(lang, "Kiểm tra", "Test")),
+                                )
+                                .child(
+                                    div()
+                                        .id("set-groq-del")
+                                        .px(px(8.0))
+                                        .py(px(5.0))
+                                        .rounded(px(6.0))
+                                        .bg(hexa(0xf05d67, 0.12))
+                                        .border_1()
+                                        .border_color(hexa(0xf05d67, 0.30))
+                                        .text_size(px(11.5))
+                                        .text_color(pal.danger)
+                                        .cursor_pointer()
+                                        .on_click(move |_, _, cx| {
+                                            cx.stop_propagation();
+                                            let _ = zalo_app::vault::save_groq_api_key("");
+                                            st_groq_del.update(cx, |s, cx| {
+                                                s.show_toast(
+                                                    t(
+                                                        s.lang(),
+                                                        "Đã xoá Groq API Key khỏi Keyring",
+                                                        "Removed Groq API Key",
+                                                    ),
+                                                    false,
+                                                    cx,
+                                                );
+                                                cx.notify();
+                                            });
+                                        })
+                                        .child(t(lang, "Xoá", "Clear")),
+                                )
+                            }),
+                    )
+                    .child(model_chips)
             })
             .into_any_element()
     }
@@ -1722,9 +2096,9 @@ impl SettingsModalView {
         let replies = cfg.quick_replies.clone();
         let count = replies.len();
         let head_label = if lang.is_en() {
-            format!("Quick reply templates ({count}/5) — click to edit")
+            format!("Quick reply & /snippet templates ({count}/12) — click to edit")
         } else {
-            format!("Câu trả lời mẫu ({count}/5) — nhấn để sửa")
+            format!("Mẫu câu & gợi ý gõ / ({count}/12) — nhấn để sửa")
         };
 
         let st_toggle = self.store.clone();
@@ -2003,7 +2377,7 @@ impl SettingsModalView {
                         div().flex_1().child(
                             Input::new(&self.qr_input)
                                 .small()
-                                .disabled(count >= 5)
+                                .disabled(count >= 12)
                                 .w_full(),
                         ),
                     )
@@ -2012,13 +2386,13 @@ impl SettingsModalView {
                             .id("set-qr-add")
                             .px(px(13.0))
                             .py(px(6.0))
-                            .rounded(px(8.0))
+                            .rounded(px(6.0))
                             .bg(pal.accent)
                             .text_color(pal.accent_ink)
                             .text_size(px(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .when(count >= 5, |d| d.opacity(0.45))
-                            .when(count < 5, |d| {
+                            .when(count >= 12, |d| d.opacity(0.45))
+                            .when(count < 12, |d| {
                                 d.cursor_pointer()
                                     .hover(move |s| s.bg(pal.accent2))
                                     .on_click(on_add)
@@ -2680,6 +3054,68 @@ impl SettingsModalView {
             .child(
                 div()
                     .mt(px(2.0))
+                    .child(section_title(t(lang, "Công cụ Media", "Media tools"), pal)),
+            )
+            .child({
+                let (has_ff, has_fp) = zalo_app::core::check_media_tools();
+                let both_ok = has_ff && has_fp;
+                let msg = match (has_ff, has_fp) {
+                    (true, true) => t(
+                        lang,
+                        "ffmpeg & ffprobe sẵn sàng (phát video đúng tỉ lệ dọc/ngang)",
+                        "ffmpeg & ffprobe ready",
+                    ),
+                    (true, false) => t(
+                        lang,
+                        "Có ffmpeg nhưng thiếu ffprobe (video có thể bị sai tỉ lệ)",
+                        "ffmpeg found, missing ffprobe",
+                    ),
+                    (false, _) => t(
+                        lang,
+                        "Thiếu ffmpeg / ffprobe (đặt cạnh zalux-r hoặc vào PATH để xem video)",
+                        "Missing ffmpeg / ffprobe",
+                    ),
+                };
+                div()
+                    .w_full()
+                    .px(px(12.0))
+                    .py(px(10.0))
+                    .rounded(px(8.0))
+                    .bg(pal.surface)
+                    .border_1()
+                    .border_color(pal.border)
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(icon(IconKind::Video, 15.0, if both_ok { pal.green } else { pal.amber }))
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(pal.text)
+                                    .child(msg),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .px(px(8.0))
+                            .py(px(3.0))
+                            .rounded(px(6.0))
+                            .bg(if both_ok { hexa(0x22c55e, 0.14) } else { hexa(0xf59e0b, 0.14) })
+                            .text_size(px(11.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(if both_ok { pal.green } else { pal.amber })
+                            .child(if both_ok { "OK" } else { "Check" }),
+                    )
+            })
+            .child(
+                div()
+                    .mt(px(2.0))
                     .child(section_title(t(lang, "Phím tắt", "Shortcuts"), pal)),
             )
             .child(shortcuts_card)
@@ -2725,8 +3161,19 @@ impl Render for SettingsModalView {
                 inp.set_placeholder(
                     t(
                         lang,
-                        "Thêm câu phản hồi nhanh mới (tối đa 5 câu)…",
-                        "Add a new quick reply (up to 5)…",
+                        "Thêm mẫu câu mới (tối đa 12, gõ / trong chat để chèn)…",
+                        "Add a new quick reply / snippet (up to 12, type / in chat)…",
+                    ),
+                    window,
+                    cx,
+                );
+            });
+            self.groq_key_input.update(cx, |inp, cx| {
+                inp.set_placeholder(
+                    t(
+                        lang,
+                        "gsk_... (lưu an toàn trong Keyring)",
+                        "gsk_... (stored securely in Keyring)",
                     ),
                     window,
                     cx,
@@ -2912,7 +3359,7 @@ impl Render for SettingsModalView {
         }
 
         let body: AnyElement = match self.tab {
-            SettingsTab::General => self.render_general_tab(lang, &cfg, pal),
+            SettingsTab::General => self.render_general_tab(lang, &cfg, pal, cx),
             SettingsTab::Privacy => {
                 self.render_privacy_tab(lang, &cfg, hidden_pin_count, pal, cx)
             }
@@ -3316,13 +3763,14 @@ pub fn render_sync_modal(
 
 /// Modal quản lý & mở nhanh đa tài khoản (`--profile <name>`).
 pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyElement {
-    let (is_open, lang, pal, me_name) = {
+    let (is_open, lang, pal, me_name, delete_confirm) = {
         let s = store.read(cx);
         (
             s.accounts_modal_open,
             s.lang(),
             palette(&s.shell_settings.theme),
             s.me.name.clone(),
+            s.accounts_delete_confirm.clone(),
         )
     };
     if !is_open {
@@ -3353,6 +3801,14 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
     // Hàng cho tài khoản mặc định
     let st_def = store.clone();
     let is_def_active = current_profile.is_none();
+    let def_meta_name = zalo_app::core::load_profile_meta(None)
+        .map(|m| m.display_name)
+        .unwrap_or_default();
+    let def_title = if !def_meta_name.trim().is_empty() {
+        format!("{} (Mặc định)", def_meta_name.trim())
+    } else {
+        t(lang, "Tài khoản chính (Mặc định)", "Primary account (Default)").to_string()
+    };
     list = list.child(
         div()
             .w_full()
@@ -3384,7 +3840,7 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
                             .text_size(px(13.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
-                            .child(t(lang, "Tài khoản chính (Mặc định)", "Primary account (Default)")),
+                            .child(def_title),
                     )
                     .child(
                         div()
@@ -3433,9 +3889,20 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
     // Các profile phụ đã tạo
     for (idx, prof) in saved_profiles.iter().enumerate() {
         let is_cur = current_profile.as_deref() == Some(prof.as_str());
-        let prof_name = prof.clone();
+        let is_del_armed = delete_confirm.as_deref() == Some(prof.as_str());
+        let meta_name = zalo_app::core::load_profile_meta(Some(prof))
+            .map(|m| m.display_name)
+            .unwrap_or_default();
+        let prof_title = if !meta_name.trim().is_empty() {
+            format!("{} ({prof})", meta_name.trim())
+        } else {
+            format!("Tài khoản phụ: {prof}")
+        };
         let prof_open = prof.clone();
+        let prof_arm = prof.clone();
+        let prof_del = prof.clone();
         let st_open = store.clone();
+        let st_del = store.clone();
         list = list.child(
             div()
                 .w_full()
@@ -3454,12 +3921,14 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
                         .flex()
                         .flex_col()
                         .gap(px(2.0))
+                        .min_w_0()
                         .child(
                             div()
                                 .text_size(px(13.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.text)
-                                .child(format!("Tài khoản phụ: {prof_name}")),
+                                .truncate()
+                                .child(prof_title),
                         )
                         .child(
                             div()
@@ -3484,26 +3953,116 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
                         .child(t(lang, "Đang dùng", "Active"))
                         .into_any_element()
                 } else {
-                    action_btn(
-                        SharedString::from(format!("acc-open-{idx}")),
-                        t(lang, "Mở cửa sổ", "Open"),
-                        false,
-                        false,
-                        pal,
-                        move |_, cx| {
-                            let res = zalo_app::core::spawn_profile_instance(Some(&prof_open));
-                            st_open.update(cx, |s, cx| {
-                                if let Err(err) = res {
-                                    s.show_toast(err, true, cx);
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .flex_shrink_0()
+                        .child(action_btn(
+                            SharedString::from(format!("acc-open-{idx}")),
+                            t(lang, "Mở cửa sổ", "Open"),
+                            false,
+                            false,
+                            pal,
+                            move |_, cx| {
+                                let res = zalo_app::core::spawn_profile_instance(Some(&prof_open));
+                                st_open.update(cx, |s, cx| {
+                                    if let Err(err) = res {
+                                        s.show_toast(err, true, cx);
+                                    } else {
+                                        s.accounts_modal_open = false;
+                                    }
+                                    cx.notify();
+                                });
+                            },
+                        ))
+                        .child(action_btn(
+                            SharedString::from(format!("acc-del-{idx}")),
+                            if is_del_armed {
+                                t(lang, "Xác nhận?", "Confirm?")
+                            } else {
+                                t(lang, "Xoá", "Delete")
+                            },
+                            is_del_armed,
+                            true,
+                            pal,
+                            move |_, cx| {
+                                if is_del_armed {
+                                    let res = zalo_app::core::delete_profile(&prof_del);
+                                    st_del.update(cx, |s, cx| {
+                                        s.accounts_delete_confirm = None;
+                                        match res {
+                                            Ok(()) => s.show_toast(
+                                                format!("Đã xoá profile {prof_del}"),
+                                                false,
+                                                cx,
+                                            ),
+                                            Err(err) => s.show_toast(err, true, cx),
+                                        }
+                                        cx.notify();
+                                    });
                                 } else {
-                                    s.accounts_modal_open = false;
+                                    st_del.update(cx, |s, cx| {
+                                        s.accounts_delete_confirm = Some(prof_arm.clone());
+                                        cx.notify();
+                                    });
                                 }
-                                cx.notify();
-                            });
-                        },
-                    )
+                            },
+                        ))
+                        .into_any_element()
                 }),
         );
+    }
+
+    let mut quick_presets = div()
+        .w_full()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(6.0));
+    for (slug, label) in [
+        ("CongViec", "+ Công việc"),
+        ("BanHang", "+ Bán hàng"),
+        ("CaNhan", "+ Cá nhân"),
+    ] {
+        let already = saved_profiles.iter().any(|p| p.eq_ignore_ascii_case(slug))
+            || current_profile
+                .as_deref()
+                .is_some_and(|p| p.eq_ignore_ascii_case(slug));
+        if !already {
+            let st_q = store.clone();
+            quick_presets = quick_presets.child(
+                div()
+                    .id(SharedString::from(format!("acc-preset-{slug}")))
+                    .px(px(9.0))
+                    .py(px(4.0))
+                    .rounded(px(6.0))
+                    .bg(pal.surface2)
+                    .border_1()
+                    .border_color(pal.border)
+                    .text_size(px(11.5))
+                    .text_color(pal.text2)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(pal.accent_soft).border_color(pal.accent))
+                    .on_click(move |_, _, cx| {
+                        let res = zalo_app::core::spawn_profile_instance(Some(slug));
+                        st_q.update(cx, |s, cx| {
+                            if let Err(err) = res {
+                                s.show_toast(err, true, cx);
+                            } else {
+                                s.accounts_modal_open = false;
+                                s.show_toast(
+                                    format!("Đã mở tài khoản mới ({slug})"),
+                                    false,
+                                    cx,
+                                );
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .child(label),
+            );
+        }
     }
 
     let st_new = store.clone();
@@ -3545,6 +4104,7 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
         move |_, cx| {
             st_close_btn.update(cx, |s, cx| {
                 s.accounts_modal_open = false;
+                s.accounts_delete_confirm = None;
                 cx.notify();
             });
         },
@@ -3552,8 +4112,8 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
 
     let card = div()
         .id("accounts-modal-card")
-        .w(px(440.0))
-        .max_w(px(500.0))
+        .w(px(460.0))
+        .max_w(px(520.0))
         .rounded(px(8.0))
         .bg(pal.glass)
         .border_1()
@@ -3568,6 +4128,7 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
             move |_, cx| {
                 st_close_hd.update(cx, |s, cx| {
                     s.accounts_modal_open = false;
+                    s.accounts_delete_confirm = None;
                     cx.notify();
                 });
             },
@@ -3595,7 +4156,8 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
                             "Each profile runs in an isolated window with its own SQLCipher DB and OS Keyring.",
                         )),
                 )
-                .child(list),
+                .child(list)
+                .child(quick_presets),
         )
         .child(
             div()
@@ -3618,6 +4180,7 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
         move |_, cx| {
             st_close_bd.update(cx, |s, cx| {
                 s.accounts_modal_open = false;
+                s.accounts_delete_confirm = None;
                 cx.notify();
             });
         },

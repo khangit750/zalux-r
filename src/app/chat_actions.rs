@@ -439,6 +439,7 @@ pub fn load_me(store: Entity<AppStore>, cx: &mut App) {
             if !me.uid.is_empty() && s.my_uid.is_empty() {
                 s.my_uid = me.uid.clone();
             }
+            zalo_app::core::save_current_profile_meta(&me.name, &s.my_uid);
             s.me = me;
             cx.notify();
         });
