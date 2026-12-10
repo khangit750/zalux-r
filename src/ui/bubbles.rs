@@ -2961,6 +2961,12 @@ fn render_media_bubble(
         .rounded_tr(r_top)
         .rounded_bl(r_bot)
         .rounded_br(r_bot)
+        .border_1()
+        .border_color(if pal.is_dark {
+            hexa(0xffffff, 0.10)
+        } else {
+            hexa(0x0f172a, 0.08)
+        })
         .overflow_hidden()
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

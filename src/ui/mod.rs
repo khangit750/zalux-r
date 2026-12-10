@@ -569,7 +569,7 @@ impl Render for RootShell {
             .flex_col()
             .size_full()
             .overflow_hidden()
-            .bg(pal.bg)
+            .bg(gpui::transparent_black())
             .text_color(pal.text);
         root.text_style().font_fallbacks = Some(emoji_fallbacks);
 

@@ -314,7 +314,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         rail_tab_label(0, lang),
         IconKind::Chat,
         20.0,
-        8.0,
+        6.0,
         current_tab == 0,
         false,
         format_badge(total_unread),
@@ -370,7 +370,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         rail_tab_label(1, lang),
         IconKind::UserPlus,
         20.0,
-        8.0,
+        6.0,
         current_tab == 1,
         false,
         None,
@@ -406,7 +406,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         rail_tab_label(2, lang),
         IconKind::Bell,
         20.0,
-        8.0,
+        6.0,
         current_tab == 2,
         false,
         format_badge(unseen_notifs),
@@ -441,7 +441,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         rail_tab_label(4, lang),
         IconKind::History,
         20.0,
-        8.0,
+        6.0,
         current_tab == 4,
         false,
         format_badge(trash_count),
@@ -530,7 +530,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         .id("rail-btn-settings")
         .relative()
         .size(px(42.0))
-        .rounded(px(8.0))
+        .rounded(px(6.0))
         .bg(set_bg)
         .border_1()
         .border_color(set_border)
@@ -610,7 +610,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         .id("rail-btn-accounts")
         .relative()
         .size(px(42.0))
-        .rounded(px(8.0))
+        .rounded(px(6.0))
         .bg(acc_bg)
         .border_1()
         .border_color(acc_border)

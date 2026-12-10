@@ -1059,6 +1059,12 @@ pub fn render_async_img(
             .rounded(px(radius))
             .overflow_hidden()
             .bg(pal.surface2)
+            .border_1()
+            .border_color(if pal.is_dark {
+                hexa(0xffffff, 0.10)
+            } else {
+                hexa(0x0f172a, 0.08)
+            })
             .flex_shrink_0()
             .child(
                 img(ImageSource::Render(arc_img))

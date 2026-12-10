@@ -3554,7 +3554,7 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
         .id("accounts-modal-card")
         .w(px(440.0))
         .max_w(px(500.0))
-        .rounded(px(12.0))
+        .rounded(px(8.0))
         .bg(pal.glass)
         .border_1()
         .border_color(pal.border_strong)
@@ -3584,6 +3584,16 @@ pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyEleme
                         .text_size(px(12.0))
                         .text_color(pal.text2)
                         .child(format!("Hiện tại: {current_label}")),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(pal.muted)
+                        .child(t(
+                            lang,
+                            "Mỗi tài khoản chạy ở một cửa sổ độc lập với dữ liệu SQLCipher và Credential Manager riêng biệt.",
+                            "Each profile runs in an isolated window with its own SQLCipher DB and OS Keyring.",
+                        )),
                 )
                 .child(list),
         )

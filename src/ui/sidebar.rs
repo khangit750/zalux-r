@@ -962,9 +962,9 @@ impl SidebarView {
         let mut head = div()
             .w_full()
             .flex_shrink_0()
-            .px(px(11.0))
+            .px(px(12.0))
             .pt(px(10.0))
-            .pb(px(6.0))
+            .pb(px(0.0))
             .border_b_1()
             .border_color(pal.line_soft)
             .flex()
@@ -978,7 +978,7 @@ impl SidebarView {
                     .w_full()
                     .flex()
                     .items_center()
-                    .gap(px(4.0));
+                    .gap(px(10.0));
                 for (sc_idx, sc_lbl) in [
                     (0usize, t(lang, "Tất cả", "All")),
                     (1, t(lang, "Liên hệ", "Contacts")),
@@ -992,20 +992,10 @@ impl SidebarView {
                             .id(ElementId::Name(SharedString::from(format!(
                                 "search-scope-{sc_idx}"
                             ))))
-                            .px(px(10.0))
-                            .py(px(5.0))
-                            .rounded_full()
-                            .bg(if active {
-                                pal.accent_soft
-                            } else {
-                                gpui::transparent_black()
-                            })
-                            .border_1()
-                            .border_color(if active {
-                                hexa(0x0b7cff, 0.26)
-                            } else {
-                                gpui::transparent_black()
-                            })
+                            .relative()
+                            .px(px(4.0))
+                            .py(px(6.0))
+                            .rounded(px(0.0))
                             .text_size(px(12.0))
                             .font_weight(if active {
                                 FontWeight::SEMIBOLD
@@ -1022,7 +1012,7 @@ impl SidebarView {
                                 if active {
                                     s
                                 } else {
-                                    s.bg(pal.surface2).text_color(pal.text)
+                                    s.text_color(pal.text)
                                 }
                             })
                             .on_click(move |_, _, cx| {
@@ -1032,10 +1022,23 @@ impl SidebarView {
                                     cx.notify();
                                 });
                             })
-                            .child(sc_lbl),
+                            .child(sc_lbl)
+                            .when(active, |el| {
+                                el.child(
+                                    div()
+                                        .absolute()
+                                        .bottom_0()
+                                        .left_0()
+                                        .right_0()
+                                        .h(px(2.0))
+                                        .bg(pal.accent),
+                                )
+                            }),
                     );
                 }
                 head = head.child(scope_bar);
+            } else {
+                head = head.pb(px(8.0));
             }
         } else {
             let prior_active = !tab_other && !stranger_mode;
@@ -1043,23 +1046,13 @@ impl SidebarView {
             let st_p = self.store.clone();
             let mut tab_prior = div()
                 .id("side-tab-prior")
-                .h(px(28.0))
+                .relative()
+                .h(px(30.0))
                 .flex()
                 .items_center()
                 .gap(px(5.0))
-                .px(px(11.0))
-                .rounded_full()
-                .bg(if prior_active {
-                    pal.accent_soft
-                } else {
-                    gpui::transparent_black()
-                })
-                .border_1()
-                .border_color(if prior_active {
-                    hexa(0x0b7cff, 0.26)
-                } else {
-                    gpui::transparent_black()
-                })
+                .px(px(4.0))
+                .rounded(px(0.0))
                 .text_size(px(12.5))
                 .font_weight(if prior_active {
                     FontWeight::SEMIBOLD
@@ -1076,7 +1069,7 @@ impl SidebarView {
                     if prior_active {
                         s
                     } else {
-                        s.bg(pal.surface2).text_color(pal.text)
+                        s.text_color(pal.text)
                     }
                 })
                 .on_click(move |_, _, cx| {
@@ -1087,7 +1080,18 @@ impl SidebarView {
                         cx.notify();
                     });
                 })
-                .child(t(lang, "Ưu tiên", "Focused"));
+                .child(t(lang, "Ưu tiên", "Focused"))
+                .when(prior_active, |el| {
+                    el.child(
+                        div()
+                            .absolute()
+                            .bottom_0()
+                            .left_0()
+                            .right_0()
+                            .h(px(2.0))
+                            .bg(pal.accent),
+                    )
+                });
             if unread_prior > 0 {
                 tab_prior = tab_prior.child(count_badge(
                     format_tab_unread(unread_prior),
@@ -1100,23 +1104,13 @@ impl SidebarView {
             let st_o = self.store.clone();
             let mut tab_other_btn = div()
                 .id("side-tab-other")
-                .h(px(28.0))
+                .relative()
+                .h(px(30.0))
                 .flex()
                 .items_center()
                 .gap(px(5.0))
-                .px(px(11.0))
-                .rounded_full()
-                .bg(if other_active {
-                    pal.accent_soft
-                } else {
-                    gpui::transparent_black()
-                })
-                .border_1()
-                .border_color(if other_active {
-                    hexa(0x0b7cff, 0.26)
-                } else {
-                    gpui::transparent_black()
-                })
+                .px(px(4.0))
+                .rounded(px(0.0))
                 .text_size(px(12.5))
                 .font_weight(if other_active {
                     FontWeight::SEMIBOLD
@@ -1133,7 +1127,7 @@ impl SidebarView {
                     if other_active {
                         s
                     } else {
-                        s.bg(pal.surface2).text_color(pal.text)
+                        s.text_color(pal.text)
                     }
                 })
                 .on_click(move |_, _, cx| {
@@ -1144,7 +1138,18 @@ impl SidebarView {
                         cx.notify();
                     });
                 })
-                .child(t(lang, "Khác", "Other"));
+                .child(t(lang, "Khác", "Other"))
+                .when(other_active, |el| {
+                    el.child(
+                        div()
+                            .absolute()
+                            .bottom_0()
+                            .left_0()
+                            .right_0()
+                            .h(px(2.0))
+                            .bg(pal.accent),
+                    )
+                });
             if unread_other > 0 {
                 tab_other_btn = tab_other_btn.child(count_badge(
                     format_tab_unread(unread_other),
@@ -1158,12 +1163,13 @@ impl SidebarView {
             let st_f = self.store.clone();
             let filter_btn = div()
                 .id("side-filter-toggle")
-                .h(px(28.0))
+                .h(px(26.0))
+                .mb(px(2.0))
                 .flex()
                 .items_center()
                 .gap(px(4.0))
-                .px(px(9.0))
-                .rounded_full()
+                .px(px(8.0))
+                .rounded(px(6.0))
                 .tooltip(move |window, cx| {
                     Tooltip::new(t(lang, "Phân loại & lọc hội thoại", "Filter & labels"))
                         .build(window, cx)
@@ -1206,7 +1212,7 @@ impl SidebarView {
                 .w_full()
                 .flex()
                 .items_center()
-                .gap(px(5.0))
+                .gap(px(12.0))
                 .child(tab_prior)
                 .child(tab_other_btn);
 

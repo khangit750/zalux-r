@@ -71,27 +71,27 @@ pub fn is_light_theme(theme: &str) -> bool {
     theme.trim().eq_ignore_ascii_case("light")
 }
 
-/// Bảng màu Obsidian Dark (mặc định).
+/// Bảng màu Obsidian Dark (mặc định, hỗ trợ Liquid Glass qua `WindowBackgroundAppearance::Blurred`).
 pub fn dark_palette() -> Palette {
     Palette {
         is_dark: true,
-        bg: hex(0x070a10),
-        bg2: hex(0x0b0f17),
-        rail: hex(0x07090f),
+        bg: hexa(0x070a10, 0.78),
+        bg2: hexa(0x0b101b, 0.80),
+        rail: hexa(0x070a12, 0.78),
         rail_fg: hex(0x8a97ad),
-        rail_hover: hexa(0xffffff, 0.07),
-        rail_active: hexa(0x0b7cff, 0.16),
-        panel2: hex(0x121826),
-        chat_bg: hex(0x080c13),
-        surface: hex(0x111622),
-        surface2: hex(0x161d2b),
-        surface3: hex(0x1e283b),
-        glass: hexa(0x0d1422, 0.84),
+        rail_hover: hexa(0xffffff, 0.08),
+        rail_active: hexa(0x0b7cff, 0.18),
+        panel2: hexa(0x121826, 0.86),
+        chat_bg: hexa(0x090d16, 0.90),
+        surface: hexa(0x111724, 0.88),
+        surface2: hexa(0x161f30, 0.88),
+        surface3: hexa(0x1e283b, 0.92),
+        glass: hexa(0x0f1728, 0.84),
         border: hexa(0xffffff, 0.11),
         line_soft: hexa(0xffffff, 0.065),
-        border_strong: hexa(0xffffff, 0.20),
+        border_strong: hexa(0xffffff, 0.18),
         pinned_bg: hexa(0x101828, 0.78),
-        composer_bg: hexa(0x0f1624, 0.88),
+        composer_bg: hexa(0x0e1524, 0.88),
         hover_subtle: hexa(0xffffff, 0.065),
         text: hex(0xeef3fb),
         text2: hex(0xbcc7d9),
@@ -109,32 +109,32 @@ pub fn dark_palette() -> Palette {
         danger: hex(0xf05d67),
         star: hex(0xeab954),
         amber: hex(0xf59e0b),
-        overlay: hexa(0x03060c, 0.68),
+        overlay: hexa(0x03060c, 0.64),
     }
 }
 
-/// Bảng màu giao diện Sáng (Light Theme).
+/// Bảng màu giao diện Sáng (Light Theme, hỗ trợ Liquid Glass mờ nhẹ thanh lịch).
 pub fn light_palette() -> Palette {
     Palette {
         is_dark: false,
-        bg: hex(0xf4f4f2),
-        bg2: hex(0xffffff),
-        rail: hex(0x0068ff),
-        rail_fg: hexa(0xffffff, 0.85),
+        bg: hexa(0xf2f5f9, 0.82),
+        bg2: hexa(0xffffff, 0.80),
+        rail: hexa(0x0068ff, 0.90),
+        rail_fg: hexa(0xffffff, 0.88),
         rail_hover: hexa(0xffffff, 0.16),
         rail_active: hexa(0xffffff, 0.24),
-        panel2: hex(0xf7f7f5),
-        chat_bg: hex(0xecebe7),
-        surface: hex(0xffffff),
-        surface2: hex(0xf4f4f2),
-        surface3: hex(0xe8e8e5),
+        panel2: hexa(0xf8fafc, 0.86),
+        chat_bg: hexa(0xeaf0f6, 0.92),
+        surface: hexa(0xffffff, 0.94),
+        surface2: hexa(0xf3f6fa, 0.90),
+        surface3: hexa(0xe6ebf2, 0.92),
         glass: hexa(0xffffff, 0.86),
         border: hexa(0x0f172a, 0.09),
         line_soft: hexa(0x0f172a, 0.06),
-        border_strong: hexa(0x0f172a, 0.16),
+        border_strong: hexa(0x0f172a, 0.15),
         pinned_bg: hexa(0xf8fafc, 0.82),
-        composer_bg: hexa(0xffffff, 0.92),
-        hover_subtle: hexa(0x0f172a, 0.06),
+        composer_bg: hexa(0xffffff, 0.90),
+        hover_subtle: hexa(0x0f172a, 0.055),
         text: hex(0x111827),
         text2: hex(0x374151),
         muted: hex(0x6b7280),
@@ -151,7 +151,7 @@ pub fn light_palette() -> Palette {
         danger: hex(0xd92d20),
         star: hex(0xd97706),
         amber: hex(0xd97706),
-        overlay: hexa(0x0f172a, 0.42),
+        overlay: hexa(0x0f172a, 0.40),
     }
 }
 

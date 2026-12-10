@@ -9,7 +9,7 @@ on:
       build_linux_deb_appimage:
         description: 'Build Linux (.deb + .AppImage) [1x quota]'
         type: boolean
-        default: true
+        default: false
       build_linux_rpm:
         description: 'Build Linux Fedora (.rpm) [1x quota]'
         type: boolean

@@ -25,8 +25,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    px, size, App, AppContext, AsyncApp, Bounds, Entity, QuitMode, TitlebarOptions, WindowBounds,
-    WindowDecorations, WindowHandle, WindowOptions,
+    px, size, App, AppContext, AsyncApp, Bounds, Entity, QuitMode, TitlebarOptions,
+    WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowHandle, WindowOptions,
 };
 use gpui_component::Root;
 
@@ -88,6 +88,11 @@ fn open_main_window(
         app_id: Some("zalux-r".to_string()),
         window_min_size: Some(size(px(boot_win.min_w as f32), px(boot_win.min_h as f32))),
         window_decorations: Some(WindowDecorations::Server),
+        window_background: if selftest::is_headless_self_test() {
+            WindowBackgroundAppearance::Opaque
+        } else {
+            WindowBackgroundAppearance::Blurred
+        },
         icon,
         ..Default::default()
     };

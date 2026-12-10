@@ -699,7 +699,7 @@ impl GlobalModalsView {
 
         let card = div()
             .w(px(460.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -960,7 +960,7 @@ impl GlobalModalsView {
 
         let card = div()
             .w(px(460.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -1556,7 +1556,7 @@ impl GlobalModalsView {
                         .relative()
                         .w_full()
                         .min_h(px(40.0))
-                        .rounded(px(10.0))
+                        .rounded(px(6.0))
                         .bg(pal.surface2)
                         .border_1()
                         .border_color(if is_sel { pal.accent } else { pal.border })
@@ -1877,7 +1877,7 @@ impl GlobalModalsView {
 
         let card = div()
             .w(px(460.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -1979,7 +1979,7 @@ impl GlobalModalsView {
                 div()
                     .w(px(46.0))
                     .h(px(52.0))
-                    .rounded(px(12.0))
+                    .rounded(px(8.0))
                     .bg(if active {
                         pal.accent_soft
                     } else {
@@ -2009,7 +2009,7 @@ impl GlobalModalsView {
 
         let card = div()
             .w(px(460.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -2037,7 +2037,7 @@ impl GlobalModalsView {
                     .child(
                         div()
                             .p(px(12.0))
-                            .rounded(px(12.0))
+                            .rounded(px(8.0))
                             .bg(pal.surface2)
                             .border_1()
                             .border_color(pal.border)
@@ -2228,7 +2228,7 @@ impl GlobalModalsView {
 
         let card = div()
             .w(px(460.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -2448,7 +2448,7 @@ impl GlobalModalsView {
         let st_new = self.store.clone();
         let card = div()
             .w(px(460.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -2584,7 +2584,7 @@ impl GlobalModalsView {
 
         let cal_card = div()
             .w(px(82.0))
-            .rounded(px(12.0))
+            .rounded(px(8.0))
             .overflow_hidden()
             .bg(pal.surface2)
             .border_1()
@@ -2710,7 +2710,7 @@ impl GlobalModalsView {
 
         let card = div()
             .w(px(460.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -2960,7 +2960,7 @@ impl GlobalModalsView {
                             .id(SharedString::from(format!("stk-prev-{ri}-{ci}")))
                             .flex_1()
                             .h(px(92.0))
-                            .rounded(px(10.0))
+                            .rounded(px(6.0))
                             .bg(pal.surface2)
                             .flex()
                             .items_center()
@@ -2984,7 +2984,7 @@ impl GlobalModalsView {
 
         let card = div()
             .w(px(540.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -3160,7 +3160,7 @@ impl GlobalModalsView {
             .w(px(480.0_f32.min(max_w)))
             .max_w(px(max_w))
             .max_h(px(max_h))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
@@ -3206,7 +3206,7 @@ impl GlobalModalsView {
                             .w_full()
                             .min_w(px(0.0))
                             .p(px(12.0))
-                            .rounded(px(10.0))
+                            .rounded(px(6.0))
                             .bg(pal.surface2)
                             .border_1()
                             .border_color(pal.border)
@@ -3304,7 +3304,7 @@ impl GlobalModalsView {
 
         let card = div()
             .w(px(460.0))
-            .rounded(px(14.0))
+            .rounded(px(8.0))
             .bg(pal.glass)
             .border_1()
             .border_color(pal.border_strong)
