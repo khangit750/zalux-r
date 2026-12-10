@@ -266,6 +266,7 @@ impl RootShell {
                     || s.chat_menu
                     || s.sticker_open
                     || s.settings_open
+                    || s.accounts_modal_open
                     || s.sync_open
                     || s.storage_modal_open
                     || s.contact_manager_open.is_some()
@@ -447,7 +448,7 @@ impl Render for RootShell {
             sidebar_drawer_gen, info_drawer_gen, sticker_open, toast, toast_error,
             person_card, group_popup_open, create_group_open, invite_group_open,
             group_call_pick_open, group_call_invite_open, profile_modal_open,
-            settings_open, sync_open, storage_modal_open, contact_manager_open, lightbox_open) = {
+            settings_open, accounts_modal_open, sync_open, storage_modal_open, contact_manager_open, lightbox_open) = {
             let s = self.store.read(cx);
             (
                 s.logged_in,
@@ -470,6 +471,7 @@ impl Render for RootShell {
                 s.group_call_invite_open,
                 s.profile_modal_open,
                 s.settings_open,
+                s.accounts_modal_open,
                 s.sync_open,
                 s.storage_modal_open,
                 s.contact_manager_open.is_some(),
@@ -799,6 +801,9 @@ impl Render for RootShell {
         }
         if settings_open {
             root = root.child(settings::render_settings_modal(&self.settings_modal));
+        }
+        if accounts_modal_open {
+            root = root.child(settings::render_accounts_modal(&self.store, cx));
         }
         if sync_open {
             root = root.child(settings::render_sync_modal(&self.store, window, cx));

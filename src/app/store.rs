@@ -150,6 +150,7 @@ pub struct AppStore {
     pub logout_confirm: bool,
     pub logout_wipe: bool,
     pub settings_open: bool,
+    pub accounts_modal_open: bool,
     /// Tab ưu tiên khi mở modal Thiết lập (`Some(4)` = tab Hệ thống khi bấm nút cài đặt có update).
     pub settings_target_tab: Option<usize>,
     /// Trạng thái kiểm tra / tải / áp dụng cập nhật tự động.
@@ -373,6 +374,7 @@ impl AppStore {
             logout_confirm: false,
             logout_wipe: false,
             settings_open: false,
+            accounts_modal_open: false,
             settings_target_tab: None,
             update_state: crate::system::updater::UpdateState::default(),
             sync_open: false,
@@ -842,6 +844,7 @@ impl AppStore {
         self.hide_conv_for = None;
         self.msg_preview_modal = None;
         self.settings_open = false;
+        self.accounts_modal_open = false;
         self.sync_open = false;
         self.storage_modal_open = false;
         self.contact_manager_open = None;

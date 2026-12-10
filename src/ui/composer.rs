@@ -2250,11 +2250,11 @@ impl Render for ComposerView {
             .w_full()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(px(4.0))
             .flex_shrink_0()
-            .px(px(16.0))
-            .pt(px(4.0))
-            .pb(px(12.0))
+            .px(px(0.0))
+            .pt(px(0.0))
+            .pb(px(0.0))
             .bg(pal.chat_bg)
             .drag_over::<ExternalPaths>(move |style, _, _, _| {
                 style.bg(pal.accent_soft).border_2().border_color(pal.accent)
@@ -2310,49 +2310,23 @@ impl Render for ComposerView {
             root = root.child(self.render_attachments_strip(&pending_att, lang, pal, cx));
         }
 
-        // Vỏ 2 tầng nổi (floating card) trên nền đồng màu `pal.chat_bg`, viền sáng + glow khi focus:
+        // Thanh soạn tin nhắn phẳng dính liền đáy (kiểu Zalo PC) kết hợp nền kính mờ Liquid Glass:
         let mut shell = div()
             .id("composer-shell")
             .w_full()
             .flex()
             .flex_col()
-            .rounded(px(16.0))
+            .rounded(px(0.0))
             .bg(pal.composer_bg)
-            .border_1()
+            .border_t_1()
             .border_color(if is_focused {
                 if pal.is_dark {
-                    hexa(0x3b9eff, 0.80)
+                    hexa(0x3b9eff, 0.72)
                 } else {
                     pal.accent
                 }
             } else {
                 pal.border_strong
-            })
-            .shadow(if is_focused {
-                vec![
-                    BoxShadow {
-                        color: hexa(0x0b7cff, if pal.is_dark { 0.30 } else { 0.18 }),
-                        offset: point(px(0.0), px(0.0)),
-                        blur_radius: px(14.0),
-                        spread_radius: px(1.0),
-                        inset: false,
-                    },
-                    BoxShadow {
-                        color: hexa(0x000000, if pal.is_dark { 0.34 } else { 0.08 }),
-                        offset: point(px(0.0), px(4.0)),
-                        blur_radius: px(16.0),
-                        spread_radius: px(0.0),
-                        inset: false,
-                    },
-                ]
-            } else {
-                vec![BoxShadow {
-                    color: hexa(0x000000, if pal.is_dark { 0.32 } else { 0.08 }),
-                    offset: point(px(0.0), px(4.0)),
-                    blur_radius: px(16.0),
-                    spread_radius: px(0.0),
-                    inset: false,
-                }]
             })
             .overflow_hidden()
             .child(self.render_action_row(

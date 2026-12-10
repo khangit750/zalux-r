@@ -26,7 +26,12 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
 #[cfg(not(test))]
-const KEYRING_SERVICE: &str = "me.zalo.lite.unofficial";
+fn keyring_service_name() -> String {
+    match crate::core::active_profile_name() {
+        Some(p) => format!("me.zalo.lite.unofficial.{p}"),
+        None => "me.zalo.lite.unofficial".to_string(),
+    }
+}
 #[cfg(not(test))]
 const MASTER_KEY_USER: &str = "master_key_v1";
 const HKDF_SALT: &[u8] = b"zalux-r-vault-v1";
@@ -138,8 +143,9 @@ pub fn try_load_or_create_master_key() -> Result<[u8; 32], String> {
                 return Ok(k);
             }
         }
+        let svc = keyring_service_name();
         let entry =
-            keyring::Entry::new(KEYRING_SERVICE, MASTER_KEY_USER).map_err(|e| e.to_string())?;
+            keyring::Entry::new(&svc, MASTER_KEY_USER).map_err(|e| e.to_string())?;
         let key = load_or_create_master_key_with(
             || match entry.get_password() {
                 Ok(hex) => Ok(Some(hex)),

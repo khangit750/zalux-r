@@ -654,21 +654,57 @@ pub(crate) fn old_message_cmd(is_group: bool) -> u16 {
 
 /// `$XDG_DATA_HOME/me.zalo.lite.unofficial` hoặc `$HOME/.local/share/...`.
 /// Tách hàm thuần để test không cần đụng biến môi trường.
-pub fn data_dir_from(
-    xdg_data_home: Option<PathBuf>,
-    home: Option<PathBuf>,
-) -> Result<PathBuf, String> {
-    let base = xdg_data_home
-        .filter(|p| !p.as_os_str().is_empty())
-        .or_else(|| {
-            home.filter(|p| !p.as_os_str().is_empty())
-                .map(|h| h.join(".local").join("share"))
-        })
-        .ok_or_else(|| "không xác định được XDG_DATA_HOME/HOME".to_string())?;
-    Ok(base.join("me.zalo.lite.unofficial"))
+pub fn sanitize_profile_name(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+        return None;
+    }
+    let clean: String = trimmed
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(32)
+        .collect();
+    if clean.is_empty() || clean.eq_ignore_ascii_case("default") {
+        None
+    } else {
+        Some(clean)
+    }
 }
 
-pub fn default_data_dir() -> Result<PathBuf, String> {
+pub fn active_profile_name() -> Option<String> {
+    static PROFILE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    PROFILE
+        .get_or_init(|| {
+            let mut args = std::env::args().skip(1);
+            while let Some(arg) = args.next() {
+                if let Some(val) = arg.strip_prefix("--profile=") {
+                    if let Some(clean) = sanitize_profile_name(val) {
+                        return Some(clean);
+                    }
+                } else if arg == "--profile" {
+                    if let Some(val) = args.next() {
+                        if let Some(clean) = sanitize_profile_name(&val) {
+                            return Some(clean);
+                        }
+                    }
+                }
+            }
+            std::env::var("ZALUX_PROFILE")
+                .ok()
+                .and_then(|v| sanitize_profile_name(&v))
+        })
+        .clone()
+}
+
+fn app_dir_suffix(base: PathBuf) -> PathBuf {
+    if let Some(profile) = active_profile_name() {
+        base.join("me.zalo.lite.unofficial-profiles").join(profile)
+    } else {
+        base.join("me.zalo.lite.unofficial")
+    }
+}
+
+pub fn base_profiles_dir() -> Result<PathBuf, String> {
     #[cfg(target_os = "windows")]
     {
         if let Some(p) = std::env::var_os("APPDATA")
@@ -676,7 +712,7 @@ pub fn default_data_dir() -> Result<PathBuf, String> {
             .map(PathBuf::from)
             .filter(|p| !p.as_os_str().is_empty())
         {
-            return Ok(p.join("me.zalo.lite.unofficial"));
+            return Ok(p.join("me.zalo.lite.unofficial-profiles"));
         }
         if let Some(h) = std::env::var_os("USERPROFILE")
             .map(PathBuf::from)
@@ -685,7 +721,7 @@ pub fn default_data_dir() -> Result<PathBuf, String> {
             return Ok(h
                 .join("AppData")
                 .join("Roaming")
-                .join("me.zalo.lite.unofficial"));
+                .join("me.zalo.lite.unofficial-profiles"));
         }
     }
     #[cfg(target_os = "macos")]
@@ -697,7 +733,96 @@ pub fn default_data_dir() -> Result<PathBuf, String> {
             return Ok(h
                 .join("Library")
                 .join("Application Support")
-                .join("me.zalo.lite.unofficial"));
+                .join("me.zalo.lite.unofficial-profiles"));
+        }
+    }
+    let xdg = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let base = xdg
+        .filter(|p| !p.as_os_str().is_empty())
+        .or_else(|| {
+            home.filter(|p| !p.as_os_str().is_empty())
+                .map(|h| h.join(".local").join("share"))
+        })
+        .ok_or_else(|| "không xác định được XDG_DATA_HOME/HOME".to_string())?;
+    Ok(base.join("me.zalo.lite.unofficial-profiles"))
+}
+
+pub fn list_profiles() -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(dir) = base_profiles_dir() {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                if entry.path().is_dir() {
+                    if let Some(name) = entry.file_name().to_str() {
+                        if let Some(clean) = sanitize_profile_name(name) {
+                            if !out.contains(&clean) {
+                                out.push(clean);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+pub fn spawn_profile_instance(profile: Option<&str>) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| format!("Không tìm thấy file thực thi: {e}"))?;
+    let mut cmd = std::process::Command::new(exe);
+    if let Some(clean) = profile.and_then(sanitize_profile_name) {
+        if let Ok(dir) = base_profiles_dir() {
+            let _ = std::fs::create_dir_all(dir.join(&clean));
+        }
+        cmd.arg("--profile").arg(clean);
+    } else {
+        cmd.arg("--profile").arg("default");
+    }
+    cmd.spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Không thể mở cửa sổ tài khoản mới: {e}"))
+}
+
+pub fn data_dir_from(
+    xdg_data_home: Option<PathBuf>,
+    home: Option<PathBuf>,
+) -> Result<PathBuf, String> {
+    let base = xdg_data_home
+        .filter(|p| !p.as_os_str().is_empty())
+        .or_else(|| {
+            home.filter(|p| !p.as_os_str().is_empty())
+                .map(|h| h.join(".local").join("share"))
+        })
+        .ok_or_else(|| "không xác định được XDG_DATA_HOME/HOME".to_string())?;
+    Ok(app_dir_suffix(base))
+}
+
+pub fn default_data_dir() -> Result<PathBuf, String> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(p) = std::env::var_os("APPDATA")
+            .or_else(|| std::env::var_os("LOCALAPPDATA"))
+            .map(PathBuf::from)
+            .filter(|p| !p.as_os_str().is_empty())
+        {
+            return Ok(app_dir_suffix(p));
+        }
+        if let Some(h) = std::env::var_os("USERPROFILE")
+            .map(PathBuf::from)
+            .filter(|p| !p.as_os_str().is_empty())
+        {
+            return Ok(app_dir_suffix(h.join("AppData").join("Roaming")));
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(h) = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .filter(|p| !p.as_os_str().is_empty())
+        {
+            return Ok(app_dir_suffix(h.join("Library").join("Application Support")));
         }
     }
     let xdg = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);

@@ -210,6 +210,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         unseen_notifs,
         trash_count,
         settings_open,
+        accounts_open,
         has_update_notice,
         update_ready,
         update_version,
@@ -243,6 +244,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
             s.unread_notifications_count() as i64,
             trash_count,
             s.settings_open,
+            s.accounts_modal_open,
             has_update_notice,
             update_ready,
             update_version,
@@ -312,7 +314,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         rail_tab_label(0, lang),
         IconKind::Chat,
         20.0,
-        13.0,
+        8.0,
         current_tab == 0,
         false,
         format_badge(total_unread),
@@ -368,7 +370,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         rail_tab_label(1, lang),
         IconKind::UserPlus,
         20.0,
-        13.0,
+        8.0,
         current_tab == 1,
         false,
         None,
@@ -404,7 +406,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         rail_tab_label(2, lang),
         IconKind::Bell,
         20.0,
-        13.0,
+        8.0,
         current_tab == 2,
         false,
         format_badge(unseen_notifs),
@@ -439,7 +441,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         rail_tab_label(4, lang),
         IconKind::History,
         20.0,
-        13.0,
+        8.0,
         current_tab == 4,
         false,
         format_badge(trash_count),
@@ -528,7 +530,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         .id("rail-btn-settings")
         .relative()
         .size(px(42.0))
-        .rounded(px(11.0))
+        .rounded(px(8.0))
         .bg(set_bg)
         .border_1()
         .border_color(set_border)
@@ -575,6 +577,60 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         );
     }
 
+    let st_accounts = store.clone();
+    let accounts_tooltip = SharedString::from(t(
+        lang,
+        "Đa tài khoản (Mở thêm nick)",
+        "Multi-account switcher",
+    ));
+    let (acc_bg, acc_border, acc_icon_color, acc_hover_bg) = if accounts_open {
+        (
+            pal.rail_active,
+            if pal.is_dark {
+                hexa(0x3f9bff, 0.34)
+            } else {
+                hexa(0xffffff, 0.32)
+            },
+            if pal.is_dark {
+                pal.accent_fg
+            } else {
+                hex(0xffffff)
+            },
+            pal.rail_active,
+        )
+    } else {
+        (
+            gpui::transparent_black(),
+            gpui::transparent_black(),
+            pal.rail_fg,
+            pal.rail_hover,
+        )
+    };
+    let btn_accounts = div()
+        .id("rail-btn-accounts")
+        .relative()
+        .size(px(42.0))
+        .rounded(px(8.0))
+        .bg(acc_bg)
+        .border_1()
+        .border_color(acc_border)
+        .flex()
+        .items_center()
+        .justify_center()
+        .flex_shrink_0()
+        .cursor_pointer()
+        .hover(move |s| s.bg(acc_hover_bg))
+        .tooltip(move |window, cx| Tooltip::new(accounts_tooltip.clone()).build(window, cx))
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            st_accounts.update(cx, |s, cx| {
+                s.close_popovers();
+                s.accounts_modal_open = true;
+                cx.notify();
+            });
+        })
+        .child(icon(IconKind::Users, 19.0, acc_icon_color));
+
     let _ = rail_tab_label(current_tab, lang);
 
     div()
@@ -596,6 +652,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         .child(tab_notifs)
         .child(tab_trash)
         .child(div().flex_1())
+        .child(btn_accounts)
         .child(btn_settings)
         .into_any_element()
 }

@@ -3313,3 +3313,304 @@ pub fn render_sync_modal(
         card,
     )
 }
+
+/// Modal quản lý & mở nhanh đa tài khoản (`--profile <name>`).
+pub fn render_accounts_modal(store: &Entity<AppStore>, cx: &mut App) -> AnyElement {
+    let (is_open, lang, pal, me_name) = {
+        let s = store.read(cx);
+        (
+            s.accounts_modal_open,
+            s.lang(),
+            palette(&s.shell_settings.theme),
+            s.me.name.clone(),
+        )
+    };
+    if !is_open {
+        return div().into_any_element();
+    }
+
+    let current_profile = zalo_app::core::active_profile_name();
+    let saved_profiles = zalo_app::core::list_profiles();
+
+    let mut next_idx = 2usize;
+    let mut next_profile = format!("acc{next_idx}");
+    while saved_profiles.iter().any(|p| p == &next_profile)
+        || current_profile.as_deref() == Some(next_profile.as_str())
+    {
+        next_idx += 1;
+        next_profile = format!("acc{next_idx}");
+    }
+
+    let current_label = match (&current_profile, me_name.trim().is_empty()) {
+        (None, false) => format!("{} (Mặc định)", me_name.trim()),
+        (None, true) => t(lang, "Tài khoản mặc định", "Default profile").to_string(),
+        (Some(p), false) => format!("{} ({p})", me_name.trim()),
+        (Some(p), true) => format!("Profile: {p}"),
+    };
+
+    let mut list = div().w_full().flex().flex_col().gap(px(8.0));
+
+    // Hàng cho tài khoản mặc định
+    let st_def = store.clone();
+    let is_def_active = current_profile.is_none();
+    list = list.child(
+        div()
+            .w_full()
+            .px(px(12.0))
+            .py(px(10.0))
+            .rounded(px(8.0))
+            .bg(if is_def_active {
+                pal.accent_soft
+            } else {
+                pal.surface2
+            })
+            .border_1()
+            .border_color(if is_def_active {
+                pal.accent
+            } else {
+                pal.border
+            })
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(8.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.0))
+                    .child(
+                        div()
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(pal.text)
+                            .child(t(lang, "Tài khoản chính (Mặc định)", "Primary account (Default)")),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(pal.muted)
+                            .child(if is_def_active {
+                                t(lang, "Đang mở ở cửa sổ này", "Active in this window")
+                            } else {
+                                t(lang, "Dữ liệu lưu tách biệt & mã hoá", "Isolated encrypted data")
+                            }),
+                    ),
+            )
+            .child(if is_def_active {
+                div()
+                    .px(px(10.0))
+                    .py(px(4.0))
+                    .rounded(px(6.0))
+                    .bg(pal.accent)
+                    .text_color(pal.accent_ink)
+                    .text_size(px(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(t(lang, "Đang dùng", "Active"))
+                    .into_any_element()
+            } else {
+                action_btn(
+                    "acc-open-default",
+                    t(lang, "Mở cửa sổ", "Open"),
+                    false,
+                    false,
+                    pal,
+                    move |_, cx| {
+                        let res = zalo_app::core::spawn_profile_instance(None);
+                        st_def.update(cx, |s, cx| {
+                            if let Err(err) = res {
+                                s.show_toast(err, true, cx);
+                            } else {
+                                s.accounts_modal_open = false;
+                            }
+                            cx.notify();
+                        });
+                    },
+                )
+            }),
+    );
+
+    // Các profile phụ đã tạo
+    for (idx, prof) in saved_profiles.iter().enumerate() {
+        let is_cur = current_profile.as_deref() == Some(prof.as_str());
+        let prof_name = prof.clone();
+        let prof_open = prof.clone();
+        let st_open = store.clone();
+        list = list.child(
+            div()
+                .w_full()
+                .px(px(12.0))
+                .py(px(10.0))
+                .rounded(px(8.0))
+                .bg(if is_cur { pal.accent_soft } else { pal.surface2 })
+                .border_1()
+                .border_color(if is_cur { pal.accent } else { pal.border })
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(
+                            div()
+                                .text_size(px(13.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pal.text)
+                                .child(format!("Tài khoản phụ: {prof_name}")),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(11.5))
+                                .text_color(pal.muted)
+                                .child(if is_cur {
+                                    t(lang, "Đang mở ở cửa sổ này", "Active in this window")
+                                } else {
+                                    t(lang, "Bấm Mở để chạy song song", "Click Open to run side-by-side")
+                                }),
+                        ),
+                )
+                .child(if is_cur {
+                    div()
+                        .px(px(10.0))
+                        .py(px(4.0))
+                        .rounded(px(6.0))
+                        .bg(pal.accent)
+                        .text_color(pal.accent_ink)
+                        .text_size(px(11.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(t(lang, "Đang dùng", "Active"))
+                        .into_any_element()
+                } else {
+                    action_btn(
+                        SharedString::from(format!("acc-open-{idx}")),
+                        t(lang, "Mở cửa sổ", "Open"),
+                        false,
+                        false,
+                        pal,
+                        move |_, cx| {
+                            let res = zalo_app::core::spawn_profile_instance(Some(&prof_open));
+                            st_open.update(cx, |s, cx| {
+                                if let Err(err) = res {
+                                    s.show_toast(err, true, cx);
+                                } else {
+                                    s.accounts_modal_open = false;
+                                }
+                                cx.notify();
+                            });
+                        },
+                    )
+                }),
+        );
+    }
+
+    let st_new = store.clone();
+    let st_close_hd = store.clone();
+    let st_close_bd = store.clone();
+    let st_close_btn = store.clone();
+    let next_for_spawn = next_profile.clone();
+
+    let new_btn = action_btn(
+        "acc-spawn-new",
+        SharedString::from(format!("+ Mở tài khoản mới ({next_profile})")),
+        true,
+        false,
+        pal,
+        move |_, cx| {
+            let res = zalo_app::core::spawn_profile_instance(Some(&next_for_spawn));
+            st_new.update(cx, |s, cx| {
+                if let Err(err) = res {
+                    s.show_toast(err, true, cx);
+                } else {
+                    s.accounts_modal_open = false;
+                    s.show_toast(
+                        format!("Đã mở cửa sổ mới cho tài khoản {next_for_spawn}"),
+                        false,
+                        cx,
+                    );
+                }
+                cx.notify();
+            });
+        },
+    );
+
+    let close_btn = action_btn(
+        "acc-close",
+        t(lang, "Đóng", "Close"),
+        false,
+        false,
+        pal,
+        move |_, cx| {
+            st_close_btn.update(cx, |s, cx| {
+                s.accounts_modal_open = false;
+                cx.notify();
+            });
+        },
+    );
+
+    let card = div()
+        .id("accounts-modal-card")
+        .w(px(440.0))
+        .max_w(px(500.0))
+        .rounded(px(12.0))
+        .bg(pal.glass)
+        .border_1()
+        .border_color(pal.border_strong)
+        .shadow_lg()
+        .overflow_hidden()
+        .flex()
+        .flex_col()
+        .child(modal_header(
+            t(lang, "Đa tài khoản Zalo", "Multi-Account Switcher"),
+            pal,
+            move |_, cx| {
+                st_close_hd.update(cx, |s, cx| {
+                    s.accounts_modal_open = false;
+                    cx.notify();
+                });
+            },
+        ))
+        .child(
+            div()
+                .w_full()
+                .p(px(16.0))
+                .flex()
+                .flex_col()
+                .gap(px(12.0))
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(pal.text2)
+                        .child(format!("Hiện tại: {current_label}")),
+                )
+                .child(list),
+        )
+        .child(
+            div()
+                .w_full()
+                .px(px(16.0))
+                .py(px(12.0))
+                .border_t_1()
+                .border_color(pal.border)
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap(px(8.0))
+                .child(new_btn)
+                .child(close_btn),
+        );
+
+    modal_backdrop(
+        "accounts-modal-backdrop",
+        pal,
+        move |_, cx| {
+            st_close_bd.update(cx, |s, cx| {
+                s.accounts_modal_open = false;
+                cx.notify();
+            });
+        },
+        card,
+    )
+}

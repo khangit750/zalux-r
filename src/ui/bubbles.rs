@@ -1626,7 +1626,7 @@ pub fn render_message_row(
 
             if is_media_only {
                 bubble_box = bubble_box
-                    .rounded(px(14.0))
+                    .rounded(px(8.0))
                     .overflow_hidden()
                     .border_1()
                     .border_color(bubble_border);
@@ -1636,7 +1636,7 @@ pub fn render_message_row(
             } else if is_has_media {
                 // Ảnh/Album kèm chú thích: ảnh tràn sát mép trên/trái/phải trong cùng card bo 14px như chat.zalo.me.
                 bubble_box = bubble_box
-                    .rounded(px(14.0))
+                    .rounded(px(8.0))
                     .overflow_hidden()
                     .border_1()
                     .border_color(bubble_border);
@@ -1693,7 +1693,7 @@ pub fn render_message_row(
                 }
             } else if is_flashing {
                 bubble_box = bubble_box
-                    .rounded(px(14.0))
+                    .rounded(px(8.0))
                     .shadow(vec![BoxShadow {
                         color: hexa(0x3f9bff, if pal.is_dark { 0.50 } else { 0.36 }),
                         offset: point(px(0.0), px(0.0)),
@@ -2083,7 +2083,7 @@ pub fn render_message_row(
                     } else {
                         gpui::transparent_black()
                     })
-                    .rounded(px(10.0))
+                    .rounded(px(7.0))
                     .cursor_pointer()
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
@@ -3534,7 +3534,7 @@ fn render_file_bubble(
         .id(ElementId::Name(SharedString::from(format!("file-row-{idx}"))))
         .w_full()
         .p(px(9.0))
-        .rounded(px(11.0))
+        .rounded(px(7.0))
         .bg(if pal.is_dark {
             hexa(0x0b0f17, 0.55)
         } else {
@@ -3916,7 +3916,7 @@ fn render_location_bubble(
         .relative()
         .w(px(286.0))
         .h(px(142.0))
-        .rounded(px(10.0))
+        .rounded(px(7.0))
         .overflow_hidden()
         .bg(pal.surface2)
         .cursor_pointer()
@@ -4299,7 +4299,7 @@ fn render_zinstant_bank_bubble(
                 .w(px(286.0))
                 .max_w_full()
                 .p(px(10.0))
-                .rounded(px(11.0))
+                .rounded(px(7.0))
                 .bg(if pal.is_dark {
                     hexa(0x0b1628, 0.72)
                 } else {
@@ -4371,7 +4371,7 @@ fn render_zinstant_bank_bubble(
                 .w(px(286.0))
                 .max_w_full()
                 .p(px(10.0))
-                .rounded(px(11.0))
+                .rounded(px(7.0))
                 .bg(pal.surface2)
                 .border_1()
                 .border_color(pal.border_strong)
@@ -4603,7 +4603,7 @@ fn render_bank_card(
         .max_w_full()
         .mt(px(2.0))
         .p(px(11.0))
-        .rounded(px(12.0))
+        .rounded(px(8.0))
         .bg(card_bg)
         .border_1()
         .border_color(hexa(0x0068ff, if pal.is_dark { 0.32 } else { 0.24 }))
@@ -5046,7 +5046,7 @@ fn render_poll_bubble(
         .w(px(330.0f32.min(bubble_max_w)))
         .max_w_full()
         .p(px(12.0))
-        .rounded(px(14.0))
+        .rounded(px(8.0))
         .bg(pal.surface)
         .border_1()
         .border_color(pal.border_strong)
@@ -5142,7 +5142,7 @@ fn render_reminder_row(
                 .w(px(340.0))
                 .max_w_full()
                 .p(px(11.0))
-                .rounded(px(13.0))
+                .rounded(px(8.0))
                 .bg(pal.surface)
                 .border_1()
                 .border_color(pal.border_strong)
@@ -5163,7 +5163,7 @@ fn render_reminder_row(
                 .child(
                     div()
                         .size(px(36.0))
-                        .rounded(px(10.0))
+                        .rounded(px(7.0))
                         .bg(pal.accent_soft)
                         .flex()
                         .items_center()
@@ -5668,7 +5668,7 @@ fn render_rtf_document(
         .flex_col()
         .gap(px(3.5));
     if let Some(bg) = card_bg {
-        wrap = wrap.p(px(11.0)).rounded(px(11.0)).bg(bg);
+        wrap = wrap.p(px(11.0)).rounded(px(7.0)).bg(bg);
     }
 
     if doc.urgency > 0 {
